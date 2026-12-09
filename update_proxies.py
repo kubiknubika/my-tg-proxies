@@ -41,9 +41,11 @@ CACHE_FILE      = "data/proxies.json"
 #  ВАЛИДАЦИЯ И ОБЩИЕ ХЕЛПЕРЫ
 # ═══════════════════════════════════════════════════════════
 
-_IP_RE     = r'\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}'
-_DOMAIN_RE = r'[a-zA-Z0-9][a-zA-Z0-9\-]*(?:\.[a-zA-Z0-9][a-zA-Z0-9\-]*)*\.[a-zA-Z]{2,6}'
-_SECRET_PATTERN = r'[A-Za-z0-9+/=_-]{10,512}'
+_IP_RE     = r'\d{1,3}(?:\.\d{1,3}){3}'
+_LABEL_RE  = r'[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?'
+_TLD_RE    = r'(?:[a-zA-Z]{2,63}|xn--[a-zA-Z0-9-]{2,59})'
+_DOMAIN_RE = rf'{_LABEL_RE}(?:\.{_LABEL_RE})*\.{_TLD_RE}'
+_SECRET_PATTERN = r'[A-Za-z0-9+/=_-]{10,512}'  # nosec B105 — шаблон, не пароль
 _VALUE_PREFIX = "[\\s`\"']*"  # пробелы/кавычки/backticks вокруг значения
 _HEADERS   = {
     "User-Agent": (
@@ -55,7 +57,7 @@ _HEADERS   = {
 
 
 def _today() -> str:
-    return datetime.date.today().isoformat()
+    return datetime.datetime.now(datetime.UTC).date().isoformat()
 
 
 def _parse_datetime(value):
@@ -88,13 +90,21 @@ def _normalize_server(value) -> str:
 
 def _is_valid_server(s) -> bool:
     v = _normalize_server(s)
-    return bool(v and (re.fullmatch(_IP_RE, v) or re.fullmatch(_DOMAIN_RE, v)))
+    if not v or len(v) > 253:
+        return False
+    if re.fullmatch(_IP_RE, v):
+        try:
+            return ipaddress.ip_address(v).version == 4
+        except ValueError:
+            return False
+    return bool(re.fullmatch(_DOMAIN_RE, v))
 
 
 def _is_valid_port(value) -> bool:
-    if not str(value).isdigit():
+    text = str(value).strip()
+    if not text.isascii() or not text.isdigit():
         return False
-    return 1 <= int(value) <= 65535
+    return 1 <= int(text) <= 65535
 
 
 def _is_valid_secret(value) -> bool:
@@ -204,36 +214,44 @@ def _parse_channel(url: str) -> list:
             "posted_at": _message_posted_at(a),
         })
 
-    # Стратегия 2: текст сообщений (значение может быть на следующей строке).
+    # Стратегия 2: текст сообщений. В одном сообщении может быть несколько
+    # прокси, поэтому поля ищем внутри блока от Server до следующего Server.
+    server_re = re.compile(
+        r'(?:Server|Сервер|IP)\s*:\s*' + _VALUE_PREFIX
+        + rf'({_IP_RE}|{_DOMAIN_RE})',
+        re.IGNORECASE)
+    port_re = re.compile(
+        r'(?:Port|Порт)\s*:\s*' + _VALUE_PREFIX + r'(\d{1,5})',
+        re.IGNORECASE)
+    secret_re = re.compile(
+        r'(?:Secret|Секрет)\s*:\s*' + _VALUE_PREFIX
+        + rf'({_SECRET_PATTERN})',
+        re.IGNORECASE)
+
     for msg in soup.find_all("div", class_="tgme_widget_message_text"):
         text = msg.get_text(separator="\n")
-        sm = re.search(
-            r'(?:Server|Сервер|IP)\s*:\s*' + _VALUE_PREFIX
-            + rf'({_IP_RE}|{_DOMAIN_RE})',
-            text, re.IGNORECASE)
-        pm = re.search(
-            r'(?:Port|Порт)\s*:\s*' + _VALUE_PREFIX + r'(\d{1,5})',
-            text, re.IGNORECASE)
-        km = re.search(
-            r'(?:Secret|Секрет)\s*:\s*' + _VALUE_PREFIX
-            + rf'({_SECRET_PATTERN})',
-            text, re.IGNORECASE)
-        if not (sm and pm and km):
-            continue
-        server = _normalize_server(sm.group(1))
-        port = pm.group(1).strip()
-        secret = km.group(1).strip()
-        if not (_is_valid_server(server) and _is_valid_port(port)
-                and _is_valid_secret(secret)):
-            continue
-        _remember_proxy(proxies, {
-            "server": server,
-            "port": port,
-            "secret": secret,
-            "link": _proxy_link(server, port, secret),
-            "source": url,
-            "posted_at": _message_posted_at(msg),
-        })
+        matches = list(server_re.finditer(text))
+        for index, sm in enumerate(matches):
+            end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+            block = text[sm.start():end]
+            pm = port_re.search(block)
+            km = secret_re.search(block)
+            if not (pm and km):
+                continue
+            server = _normalize_server(sm.group(1))
+            port = pm.group(1).strip()
+            secret = km.group(1).strip()
+            if not (_is_valid_server(server) and _is_valid_port(port)
+                    and _is_valid_secret(secret)):
+                continue
+            _remember_proxy(proxies, {
+                "server": server,
+                "port": port,
+                "secret": secret,
+                "link": _proxy_link(server, port, secret),
+                "source": url,
+                "posted_at": _message_posted_at(msg),
+            })
 
     return list(proxies.values())
 
@@ -419,7 +437,8 @@ def cache_save(proxies: list) -> None:
 
 def cache_merge(cached: list, fresh: list) -> list:
     today = _today()
-    cutoff = datetime.date.today() - datetime.timedelta(days=HISTORY_DAYS)
+    cutoff = (datetime.datetime.now(datetime.UTC).date()
+              - datetime.timedelta(days=HISTORY_DAYS))
     index = {_ckey(p): dict(p) for p in cached}
 
     for p in fresh:
@@ -484,12 +503,14 @@ def cache_get_recent_alive(cached: list) -> list:
     return sorted(recent, key=_latency_key)
 
 
-def cache_get_archive(cached: list) -> list:
-    """Всё, что не показано как свежее живое, включая свежие мёртвые."""
-    fresh_alive_keys = {
-        _ckey(p) for p in cache_get_fresh(cached) if p.get("alive")
-    }
-    old = [p for p in cached if _ckey(p) not in fresh_alive_keys]
+def cache_get_archive(cached: list, displayed: list) -> list:
+    """Всё, что не попало на главную, включая свежие мёртвые.
+
+    displayed — фактически показанные карточки. Свежие живые сверх лимита
+    главной не должны исчезать с сайта, поэтому тоже остаются в архиве.
+    """
+    displayed_keys = {_ckey(p) for p in displayed}
+    old = [p for p in cached if _ckey(p) not in displayed_keys]
     return sorted(old, key=_proxy_sort_key, reverse=True)
 
 
@@ -641,35 +662,32 @@ def _page(title: str, heading: str, subtitle: str, cards_html: str,
 
 
 def _diversify(proxies: list, limit: int) -> list:
-    """Ограничивает число карточек одного сервера, сохраняя порядок по скорости."""
+    """Возвращает не больше limit карточек и не больше MAX_PER_SERVER с сервера.
+
+    Если уникальных серверов мало, возвращает меньше limit, а не нарушает
+    лимит повторов.
+    """
     if limit <= 0:
         return []
     selected = []
-    deferred = []
     counts = {}
     for p in proxies:
         server = str(p.get("server", "")).lower()
-        if counts.get(server, 0) < MAX_PER_SERVER:
-            selected.append(p)
-            counts[server] = counts.get(server, 0) + 1
-            if len(selected) >= limit:
-                return selected
-        else:
-            deferred.append(p)
-    for p in deferred:
+        if counts.get(server, 0) >= MAX_PER_SERVER:
+            continue
         selected.append(p)
+        counts[server] = counts.get(server, 0) + 1
         if len(selected) >= limit:
             break
     return selected
 
 
-def generate_html(fresh: list, archive: list, updated: str,
+def generate_html(display: list, archive: list, updated: str,
                   fallback_used: bool = False,
                   channels_failed: int = 0) -> None:
     os.makedirs("docs", exist_ok=True)
 
     # --- index.html ---
-    display = _diversify(fresh, MAX_FRESH)
     if display:
         cards = "".join(_card(p, i, False) for i, p in enumerate(display, 1))
     else:
@@ -759,31 +777,43 @@ def main():
     # 4. Обновление кеша
     print("[main] ── Кеш ──")
     merged = cache_merge(cached, fresh_checked)
+
+    # Свежие записи из кеша, которых уже нет на странице канала, тоже
+    # перепроверяем: иначе главная может показывать устаревший alive.
+    fresh_recent = cache_get_fresh(merged)
+    checked_keys = {_ckey(p) for p in fresh_checked}
+    needs_check = [p for p in fresh_recent if _ckey(p) not in checked_keys]
+    if needs_check:
+        print(f"[main] Допроверка свежих из кеша: {len(needs_check)}")
+        rechecked = check_all(needs_check)
+        update_check_status(merged, rechecked)
+        fresh_recent = cache_get_fresh(merged)
+
+    fresh_alive = [p for p in fresh_recent if p.get("alive")]
+    candidates = fresh_alive
+    fallback_used = False
     cache_save(merged)
     print()
 
-    # 5. Срезы: свежие — по дате публикации, а не по дате обхода канала.
-    fresh_recent = cache_get_fresh(merged)
-    fresh_alive = [p for p in fresh_recent if p.get("alive")]
-    display = fresh_alive
-    fallback_used = False
-
-    # Если свежих живых нет, перепроверяем недавние живые
+    # 5. Если свежих живых нет, перепроверяем недавние живые
     # и не оставляем главную пустой.
-    if not display:
-        candidates = cache_get_recent_alive(merged)
-        if candidates:
+    if not candidates:
+        reserve = cache_get_recent_alive(merged)
+        if reserve:
             print("[main] ── Резервная проверка ──")
-            print(f"[main] Свежих живых нет, перепроверяю недавние: {len(candidates)}")
-            rechecked = check_all(candidates)
+            print(f"[main] Свежих живых нет, перепроверяю недавние: {len(reserve)}")
+            rechecked = check_all(reserve)
             update_check_status(merged, rechecked)
-            display = [p for p in rechecked if p.get("alive")]
-            fallback_used = bool(display)
+            candidates = [p for p in rechecked if p.get("alive")]
+            fallback_used = bool(candidates)
             cache_save(merged)
             print()
 
-    archive = cache_get_archive(merged)
-    shown_count = min(len(display), MAX_FRESH)
+    # На главной показываем не больше MAX_FRESH и MAX_PER_SERVER.
+    # Всё остальное остаётся доступным в архиве.
+    display = _diversify(candidates, MAX_FRESH)
+    archive = cache_get_archive(merged, display)
+    shown_count = len(display)
 
     # 6. HTML
     print("[main] ── HTML ──")

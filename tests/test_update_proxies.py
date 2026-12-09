@@ -155,6 +155,54 @@ class ParserSecurityTests(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertEqual(found[0]["posted_at"], "2026-12-09T02:00:00+00:00")
 
+    def test_strategy2_parses_long_tld_domain(self):
+        html_doc = (
+            '<div class="tgme_widget_message" data-post="test/3">'
+            '<div class="tgme_widget_message_text">'
+            'Server: proxy.example.technology\nPort: 443\n'
+            'Secret: abcdef1234567890</div></div>'
+        )
+        with mock.patch.object(up.requests, "get", return_value=FakeResponse(html_doc)):
+            found = up._parse_channel("https://t.me/s/test")
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0]["server"], "proxy.example.technology")
+
+    def test_strategy2_parses_multiple_proxies_without_mixing_fields(self):
+        html_doc = (
+            '<div class="tgme_widget_message" data-post="test/4">'
+            '<div class="tgme_widget_message_text">'
+            'Server: first.example.com<br>Port: 443<br>Secret: aaaaaaaaaaaaaaaa<br>'
+            'Server: second.example.com<br>Port: 8443<br>Secret: bbbbbbbbbbbbbbbb'
+            '</div></div>'
+        )
+        with mock.patch.object(up.requests, "get", return_value=FakeResponse(html_doc)):
+            found = up._parse_channel("https://t.me/s/test")
+        self.assertEqual(len(found), 2)
+        by_server = {p["server"]: p for p in found}
+        self.assertEqual(by_server["first.example.com"]["port"], "443")
+        self.assertEqual(by_server["first.example.com"]["secret"], "aaaaaaaaaaaaaaaa")
+        self.assertEqual(by_server["second.example.com"]["port"], "8443")
+        self.assertEqual(by_server["second.example.com"]["secret"], "bbbbbbbbbbbbbbbb")
+
+    def test_invalid_ip_and_domain_labels_are_rejected(self):
+        invalid = (
+            "999.999.999.999",
+            "256.1.1.1",
+            "-bad.example.com",
+            "bad-.example.com",
+            "foo_bar.example.com",
+            "example.c",
+            "1.2.3.4.5",
+        )
+        for server in invalid:
+            with self.subTest(server=server):
+                self.assertFalse(up._is_valid_server(server))
+
+    def test_long_tld_and_punycode_domains_are_accepted(self):
+        for server in ("example.technology", "example.xn--p1ai"):
+            with self.subTest(server=server):
+                self.assertTrue(up._is_valid_server(server))
+
     def test_parse_all_counts_failed_channels(self):
         def fake_channel(url):
             if "bad" in url:
@@ -249,7 +297,7 @@ class FreshnessTests(unittest.TestCase):
             server="dead.example.com", posted_at=iso_hours_ago(1),
             alive=False, latency=None,
         )
-        archive = up.cache_get_archive([old, fresh_alive, fresh_dead])
+        archive = up.cache_get_archive([old, fresh_alive, fresh_dead], [fresh_alive])
         servers = {p["server"] for p in archive}
         self.assertIn("old.example.com", servers)
         self.assertIn("dead.example.com", servers)
@@ -261,6 +309,23 @@ class FreshnessTests(unittest.TestCase):
         merged = up.cache_merge(cached, fresh)
         self.assertEqual(merged[0]["posted_at"], fresh[0]["posted_at"])
         self.assertEqual(merged[0]["latency"], 10)
+
+    def test_fresh_alive_beyond_main_limit_remains_in_archive(self):
+        fresh = [
+            make_proxy(
+                server=f"host{i}.example.com",
+                secret=f"secret{i:012d}",
+                posted_at=iso_hours_ago(1),
+                latency=i,
+            )
+            for i in range(20)
+        ]
+        displayed = up._diversify(fresh, 15)
+        archive = up.cache_get_archive(fresh, displayed)
+        self.assertEqual(len(displayed), 15)
+        self.assertEqual(len(archive), 5)
+        self.assertTrue({p["server"] for p in archive}.isdisjoint(
+            p["server"] for p in displayed))
 
 
 class CacheTests(unittest.TestCase):
@@ -312,8 +377,47 @@ class DiversityTests(unittest.TestCase):
             counts[p["server"]] = counts.get(p["server"], 0) + 1
         self.assertLessEqual(max(counts.values()), up.MAX_PER_SERVER)
 
+    def test_main_list_does_not_backfill_same_server_over_limit(self):
+        proxies = [
+            make_proxy(
+                server="same.example.com",
+                secret=f"secret{i:012d}",
+                latency=i,
+            )
+            for i in range(20)
+        ]
+        display = up._diversify(proxies, 15)
+        self.assertEqual(len(display), up.MAX_PER_SERVER)
+        self.assertTrue(all(p["server"] == "same.example.com" for p in display))
+
 
 class MainScenarioTests(unittest.TestCase):
+    def test_cached_fresh_status_is_rechecked_before_main(self):
+        stale = make_proxy(
+            server="stale.example.com", posted_at=iso_hours_ago(1),
+            alive=True, latency=10,
+        )
+        calls = []
+
+        def fake_check(items):
+            calls.append([p["server"] for p in items])
+            return [{**p, "alive": False, "latency": None} for p in items]
+
+        with TempWorkdir() as root, \
+                mock.patch.object(up, "parse_all", return_value=([], 0)), \
+                mock.patch.object(up, "check_all", side_effect=fake_check), \
+                contextlib.redirect_stdout(io.StringIO()):
+            (root / "data").mkdir()
+            (root / "data/proxies.json").write_text(
+                json.dumps([stale]), encoding="utf-8")
+            up.main()
+            index = (root / "docs/index.html").read_text(encoding="utf-8")
+            log = (root / "last_run.txt").read_text(encoding="utf-8")
+
+        self.assertIn(["stale.example.com"], calls)
+        self.assertNotIn("stale.example.com", index)
+        self.assertIn("живых TCP: 0", log)
+
     def test_empty_fresh_and_failed_channels_uses_reserve(self):
         old_alive = make_proxy(
             server="old-alive.example.com", posted_at=iso_hours_ago(72),
