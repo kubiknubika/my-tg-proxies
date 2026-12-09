@@ -1,17 +1,13 @@
 #!/usr/bin/env bash
-# Внешний ежечасный триггер для GitHub Actions.
+# Ручной запуск GitHub Actions workflow через GitHub CLI.
 #
-# Почему он нужен: встроенный schedule GitHub может задерживаться на часы
-# и фактически срабатывает лишь несколько раз в сутки. Этот скрипт можно
-# запускать с любого всегда включённого сервера/cron-сервиса.
+# Это НЕ планировщик. Не добавляйте скрипт в crontab и не используйте
+# внешний cron: в проекте разрешён только встроенный schedule GitHub Actions.
 #
 # Требуется GitHub CLI (https://cli.github.com/) и авторизация:
 #   gh auth login
 # Для токена: fine-grained PAT с правом Actions: Read and write
 # на целевой репозиторий.
-#
-# Пример crontab (каждый час в :47, чтобы не совпадать со встроенным :17):
-#   47 * * * * /path/to/scripts/trigger_update.sh owner/repo >> /tmp/my-tg-proxies.log 2>&1
 
 set -euo pipefail
 

@@ -2,7 +2,7 @@ name: Auto Update Proxies Website
 
 on:
   schedule:
-    # Внешний триггер для стабильного ежечасного запуска: scripts/trigger_update.sh
+    # Единственный планировщик проекта. Не заменять внешним cron.
     - cron: '17 * * * *'
   workflow_dispatch:
   push:
