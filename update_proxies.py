@@ -24,6 +24,7 @@ CHANNELS = [
 ]
 
 HISTORY_DAYS    = 7    # сколько дней хранить прокси в кеше
+FALLBACK_DAYS   = HISTORY_DAYS  # сколько дней искать живые, если свежих нет
 TCP_TIMEOUT     = 3    # секунды на TCP-проверку одного прокси
 CHECKER_WORKERS = 30   # потоков для параллельной проверки
 MAX_FRESH       = 15   # карточек на главной странице
@@ -51,14 +52,9 @@ def _is_valid_server(s) -> bool:
     return bool(re.fullmatch(_IP_RE, v) or re.fullmatch(_DOMAIN_RE, v))
 
 def _parse_channel(url: str) -> list:
-    try:
-        r = requests.get(url, headers=_HEADERS, timeout=15)
-        if r.status_code != 200:
-            print(f"[parser] {url} → HTTP {r.status_code}")
-            return []
-    except Exception as e:
-        print(f"[parser] {url} → {e}")
-        return []
+    r = requests.get(url, headers=_HEADERS, timeout=15)
+    if r.status_code != 200:
+        raise RuntimeError(f"HTTP {r.status_code}")
 
     soup    = BeautifulSoup(r.text, "html.parser")
     proxies = []
@@ -117,11 +113,18 @@ def _parse_channel(url: str) -> list:
 
     return proxies
 
-def parse_all(channels: list) -> list:
+def parse_all(channels: list) -> tuple:
+    """Возвращает (список прокси, число каналов, которые не удалось загрузить)."""
     all_proxies = []
     global_seen = set()
+    failed = 0
     for url in channels:
-        found = _parse_channel(url)
+        try:
+            found = _parse_channel(url)
+        except Exception as e:
+            failed += 1
+            print(f"[parser] {url} → ОШИБКА: {e}")
+            continue
         added = 0
         for p in found:
             key = (p["server"].lower(), p["port"], p["secret"])
@@ -130,7 +133,9 @@ def parse_all(channels: list) -> list:
                 all_proxies.append(p)
                 added += 1
         print(f"[parser] {url} → {len(found)} найдено, +{added} уникальных")
-    return all_proxies
+    if failed:
+        print(f"::warning::Не удалось загрузить каналов: {failed} из {len(channels)}")
+    return all_proxies, failed
 
 # ═══════════════════════════════════════════════════════════
 #  TCP-ПРОВЕРКА
@@ -219,10 +224,36 @@ def cache_get_fresh(cached: list) -> list:
     other = [p for p in fresh if not p.get("alive")]
     return alive + other
 
+def cache_get_recent_alive(cached: list) -> list:
+    """Живые по последней проверке за последние FALLBACK_DAYS дней.
+
+    Нужны, если каналы не дали свежих прокси или GitHub пропустил запуск.
+    Перед показом они обязательно перепроверяются через TCP.
+    """
+    cutoff = (datetime.date.today() - datetime.timedelta(days=FALLBACK_DAYS)).isoformat()
+    recent = [
+        p for p in cached
+        if p.get("alive") and p.get("last_seen", "") >= cutoff
+    ]
+    return sorted(recent, key=lambda x: x.get("latency") or 9999)
+
 def cache_get_archive(cached: list) -> list:
     today = _today()
-    old = [p for p in cached if p.get("last_seen", "") < today]
+    # Всё, что не свежее сегодня, плюс сегодняшние мёртвые.
+    old = [
+        p for p in cached
+        if p.get("last_seen", "") < today or p.get("alive") is False
+    ]
     return sorted(old, key=lambda x: x.get("last_seen", ""), reverse=True)
+
+def update_check_status(cached: list, checked: list) -> None:
+    """Обновляет alive/latency в кеше, не меняя даты last_seen."""
+    index = {_ckey(p): p for p in cached}
+    for p in checked:
+        item = index.get(_ckey(p))
+        if item is not None:
+            item["alive"] = p.get("alive")
+            item["latency"] = p.get("latency")
 
 def _ckey(p: dict) -> tuple:
     return (p.get("server", "").lower(), p.get("port", ""), p.get("secret", ""))
@@ -272,6 +303,7 @@ h2 { text-align: center; color: #2481cc; margin-bottom: 4px; }
     background: #fff8e1; border: 1px solid #ffe082; border-radius: 8px;
     padding: 10px 14px; margin-bottom: 18px; font-size: 12px; color: #666;
 }
+.fallback-note { background: #e8f4fd; border-color: #90caf9; color: #345; }
 """
 
 def _card(p: dict, idx: int, show_date: bool = False) -> str:
@@ -287,7 +319,10 @@ def _card(p: dict, idx: int, show_date: bool = False) -> str:
         cls   = "unknown"
         sbadge = '<span class="badge badge-warn">&#10067; не проверен</span>'
 
-    new_badge = '<span class="badge badge-new">&#128293; Новый</span>' if idx == 1 else ""
+    new_badge = (
+        '<span class="badge badge-new">&#128293; Новый</span>'
+        if not show_date and p.get("first_seen") == _today() else ""
+    )
     date_line = ""
     if show_date:
         date_line = f'<div class="meta">Обновлён: {p.get("last_seen","")} | Впервые: {p.get("first_seen","")}</div>'
@@ -304,7 +339,8 @@ def _card(p: dict, idx: int, show_date: bool = False) -> str:
         <a class="btn" href="{p['link']}">Подключить в Telegram</a>
     </div>"""
 
-def _page(title: str, heading: str, subtitle: str, cards_html: str, updated: str) -> str:
+def _page(title: str, heading: str, subtitle: str, cards_html: str,
+         updated: str, notice: str = "") -> str:
     nav = (
         '<div class="nav">'
         '<a href="index.html">&#128640; Свежие</a> &bull; '
@@ -320,6 +356,9 @@ def _page(title: str, heading: str, subtitle: str, cards_html: str, updated: str
         'итоговую работу проверяет сам Telegram при подключении.'
         '</div>'
     )
+    notice_html = (
+        f'<div class="tcp-note fallback-note">{notice}</div>' if notice else ""
+    )
     return f"""<!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -333,13 +372,16 @@ def _page(title: str, heading: str, subtitle: str, cards_html: str, updated: str
     <div class="subtitle">{subtitle}</div>
     {nav}
     {tcp_note}
+    {notice_html}
     {cards_html}
     <div class="subtitle" style="margin-top:24px;">&#128337; Обновлено: {updated}</div>
 </body>
 </html>
 """
 
-def generate_html(fresh: list, archive: list, updated: str) -> None:
+def generate_html(fresh: list, archive: list, updated: str,
+                  fallback_used: bool = False,
+                  channels_failed: int = 0) -> None:
     os.makedirs("docs", exist_ok=True)
 
     # --- index.html ---
@@ -347,13 +389,44 @@ def generate_html(fresh: list, archive: list, updated: str) -> None:
     if display:
         cards = "".join(_card(p, i, False) for i, p in enumerate(display, 1))
     else:
-        cards = '<div class="proxy-card unknown empty"><p>Пока нет свежих прокси.<br>Обновите страницу через минуту.</p></div>'
+        cards = (
+            '<div class="proxy-card unknown empty"><p>'
+            'Нет доступных прокси по последней проверке.<br>'
+            'Страница обновится после следующего запуска.'
+            '</p></div>'
+        )
+
+    notices = []
+    if fallback_used:
+        subtitle = "Показаны недавние живые — свежих публикаций пока нет"
+        notices.append(
+            '&#9851;&#65039; <b>Резервный список:</b> сегодняшних живых прокси нет. '
+            'Недавние прокси ниже только что перепроверены по TCP.'
+        )
+    else:
+        subtitle = "Живые прокси из сегодняшних постов"
+
+    if channels_failed and channels_failed >= len(CHANNELS):
+        notices.append(
+            '&#9888;&#65039; <b>Telegram-каналы сейчас не загрузились.</b> '
+            'Список мог не обновиться.'
+        )
+        if not fallback_used:
+            subtitle = "Каналы временно недоступны — показан последний список"
+    elif channels_failed:
+        notices.append(
+            f'&#9888;&#65039; Не загрузилось каналов: {channels_failed} '
+            f'из {len(CHANNELS)}. Список может быть неполным.'
+        )
+
+    notice = "<br>".join(notices)
+
     with open("docs/index.html", "w", encoding="utf-8") as f:
         f.write(_page(
             "Свежие MTProto Прокси",
             "&#128640; Свежие MTProto Прокси",
-            "Живые прокси из сегодняшних постов",
-            cards, updated
+            subtitle,
+            cards, updated, notice
         ))
 
     # --- archive.html ---
@@ -370,8 +443,8 @@ def generate_html(fresh: list, archive: list, updated: str) -> None:
             cards_a, updated
         ))
 
-    alive_n = len([p for p in fresh if p.get("alive")])
-    print(f"[html] index.html: {alive_n} живых из {len(fresh)} свежих")
+    mode = " (резервный список)" if fallback_used else ""
+    print(f"[html] index.html: {len(display)} живых{mode}")
     print(f"[html] archive.html: {len(archive)} прокси")
 
 # ═══════════════════════════════════════════════════════════
@@ -388,8 +461,9 @@ def main():
 
     # 2. Парсинг
     print("[main] ── Парсинг ──")
-    fresh_raw = parse_all(CHANNELS)
-    print(f"[main] Итого уникальных: {len(fresh_raw)}\n")
+    fresh_raw, failed_channels = parse_all(CHANNELS)
+    print(f"[main] Итого уникальных: {len(fresh_raw)}"
+          f" (не загрузилось каналов: {failed_channels})\n")
 
     # 3. TCP-проверка
     print("[main] ── TCP-проверка ──")
@@ -403,26 +477,46 @@ def main():
     print()
 
     # 5. Срезы
-    fresh   = cache_get_fresh(merged)
+    fresh_today = cache_get_fresh(merged)
+    fresh_alive = [p for p in fresh_today if p.get("alive")]
+    display = fresh_alive
+    fallback_used = False
+
+    # Если свежих живых нет (новый день, пустые каналы или пропущенный
+    # запуск GitHub), перепроверяем недавние живые и не оставляем главную пустой.
+    if not display:
+        candidates = cache_get_recent_alive(merged)
+        if candidates:
+            print("[main] ── Резервная проверка ──")
+            print(f"[main] Свежих живых нет, перепроверяю недавние: {len(candidates)}")
+            rechecked = check_all(candidates)
+            update_check_status(merged, rechecked)
+            display = [p for p in rechecked if p.get("alive")]
+            fallback_used = bool(display)
+            cache_save(merged)
+            print()
+
     archive = cache_get_archive(merged)
 
     # 6. HTML
     print("[main] ── HTML ──")
-    generate_html(fresh, archive, started)
+    generate_html(display, archive, started, fallback_used=fallback_used,
+                  channels_failed=failed_channels)
     print()
 
     # 7. Лог
     with open("last_run.txt", "w", encoding="utf-8") as f:
-        alive_n = len([p for p in fresh if p.get("alive")])
         f.write(
             f"Запуск: {started}\n"
-            f"Каналов: {len(CHANNELS)}\n"
-            f"Свежих прокси: {len(fresh)} (живых TCP: {alive_n})\n"
+            f"Каналов: {len(CHANNELS)} (не загрузилось: {failed_channels})\n"
+            f"Свежих сегодня: {len(fresh_today)} (живых TCP: {len(fresh_alive)})\n"
+            f"На главной: {len(display)}"
+            f"{' (резервный список)' if fallback_used else ''}\n"
             f"В архиве: {len(archive)}\n"
             f"Всего в кеше: {len(merged)}\n"
         )
 
-    print(f"[main] ✅ Готово. Свежих: {len(fresh)}, архив: {len(archive)}")
+    print(f"[main] ✅ Готово. На главной: {len(display)}, архив: {len(archive)}")
     print(f"{'='*55}\n")
 
 
