@@ -5,6 +5,12 @@ on:
     # Внешний триггер для стабильного ежечасного запуска: scripts/trigger_update.sh
     - cron: '17 * * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'update_proxies.py'
+      - 'requirements.txt'
+      - '.github/workflows/auto_parse.yml'
 
 permissions:
   contents: write
