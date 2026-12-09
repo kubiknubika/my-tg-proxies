@@ -101,6 +101,48 @@ class ParserSecurityTests(unittest.TestCase):
         self.assertEqual(proxy["posted_at"], "2026-12-09T01:02:03+00:00")
         self.assertIn("secret=abc%2Bdef%2Fghi%3D%3D", proxy["link"])
 
+    def test_strategy1_preserves_plus_in_secret(self):
+        html_doc = (
+            '<div class="tgme_widget_message" data-post="test/1">'
+            '<a href="https://t.me/proxy?server=example.com&amp;port=443'
+            '&amp;secret=abc+def/ghi==">proxy</a></div>'
+        )
+        with mock.patch.object(up.requests, "get", return_value=FakeResponse(html_doc)):
+            found = up._parse_channel("https://t.me/s/test")
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0]["secret"], "abc+def/ghi==")
+
+    def test_trailing_dot_domain_is_normalized_and_deduped(self):
+        html_doc = (
+            '<div class="tgme_widget_message" data-post="test/1">'
+            '<div class="tgme_widget_message_text">'
+            'Server: bimeh.my-moon.co.uk.<br>Port: 8443<br>'
+            'Secret: eeNEgYdJvXrFGRMCIMJdCQ</div>'
+            '<a href="https://t.me/proxy?server=bimeh.my-moon.co.uk.&amp;'
+            'port=8443&amp;secret=eeNEgYdJvXrFGRMCIMJdCQ">Connect</a>'
+            '<time datetime="2026-12-08T07:59:00+00:00"></time></div>'
+        )
+        with mock.patch.object(up.requests, "get", return_value=FakeResponse(html_doc)):
+            found = up._parse_channel("https://t.me/s/test")
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0]["server"], "bimeh.my-moon.co.uk")
+        self.assertEqual(found[0]["posted_at"], "2026-12-08T07:59:00+00:00")
+
+    def test_unknown_text_still_uses_connect_link(self):
+        html_doc = (
+            '<div class="tgme_widget_message" data-post="test/1">'
+            '<div class="tgme_widget_message_text">'
+            'Server: Unknown<br>Port: 8443<br>Secret: EERighJJvXrFGRMCIMJdCQ'
+            '</div>'
+            '<a href="https://t.me/proxy?server=85.133.196.11&amp;port=8443'
+            '&amp;secret=EERighJJvXrFGRMCIMJdCQ">Connect</a>'
+            '<time datetime="2026-12-09T09:29:00+00:00"></time></div>'
+        )
+        with mock.patch.object(up.requests, "get", return_value=FakeResponse(html_doc)):
+            found = up._parse_channel("https://t.me/s/test")
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0]["server"], "85.133.196.11")
+
     def test_strategy2_reads_message_date(self):
         html_doc = (
             '<div class="tgme_widget_message" data-post="test/2">'
