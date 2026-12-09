@@ -23,21 +23,24 @@ jobs:
 
     steps:
       - name: Проверка репозитория
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: main
           fetch-depth: 0
 
       - name: Установка Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.11'
 
       - name: Установка библиотек
-        run: pip install requests beautifulsoup4
+        run: pip install -r requirements.txt
 
       - name: Создать папки
         run: mkdir -p data docs
+
+      - name: Тесты
+        run: python -m unittest discover -s tests -v
 
       - name: Запуск парсера
         run: python update_proxies.py

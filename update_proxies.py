@@ -1,17 +1,21 @@
 """
-update_proxies.py — единый скрипт: парсинг → TCP-проверка → кеш → HTML
-Запускается GitHub Actions каждый час.
+update_proxies.py — парсинг → TCP-проверка → кеш → HTML.
+Запускается GitHub Actions по расписанию.
 """
 
-import re
+import datetime
+import html
+import ipaddress
 import json
 import os
+import re
 import socket
-import datetime
+import time
 import urllib.parse
+from concurrent.futures import ThreadPoolExecutor, as_completed
+
 import requests
 from bs4 import BeautifulSoup
-from concurrent.futures import ThreadPoolExecutor, as_completed
 
 # ═══════════════════════════════════════════════════════════
 #  НАСТРОЙКИ
@@ -24,19 +28,22 @@ CHANNELS = [
 ]
 
 HISTORY_DAYS    = 7    # сколько дней хранить прокси в кеше
+FRESH_HOURS     = 24   # прокси считаются свежими по дате публикации
 FALLBACK_DAYS   = HISTORY_DAYS  # сколько дней искать живые, если свежих нет
-TCP_TIMEOUT     = 3    # секунды на TCP-проверку одного прокси
+TCP_TIMEOUT     = 3    # секунды на TCP-проверку одного адреса
 CHECKER_WORKERS = 30   # потоков для параллельной проверки
 MAX_FRESH       = 15   # карточек на главной странице
+MAX_PER_SERVER  = 2    # не больше карточек одного сервера на главной
 MAX_ARCHIVE     = 60   # карточек на странице архива
 CACHE_FILE      = "data/proxies.json"
 
 # ═══════════════════════════════════════════════════════════
-#  ПАРСЕР
+#  ВАЛИДАЦИЯ И ОБЩИЕ ХЕЛПЕРЫ
 # ═══════════════════════════════════════════════════════════
 
 _IP_RE     = r'\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}'
 _DOMAIN_RE = r'[a-zA-Z0-9][a-zA-Z0-9\-]*(?:\.[a-zA-Z0-9][a-zA-Z0-9\-]*)*\.[a-zA-Z]{2,6}'
+_SECRET_PATTERN = r'[A-Za-z0-9+/=_-]{10,512}'
 _HEADERS   = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -45,22 +52,123 @@ _HEADERS   = {
     )
 }
 
+
+def _today() -> str:
+    return datetime.date.today().isoformat()
+
+
+def _parse_datetime(value):
+    """ISO-дата/время → aware datetime в UTC, иначе None."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    raw = value.strip()
+    if raw.endswith("Z"):
+        raw = raw[:-1] + "+00:00"
+    try:
+        dt = datetime.datetime.fromisoformat(raw)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=datetime.UTC)
+    return dt.astimezone(datetime.UTC)
+
+
+def _normalize_datetime(value):
+    dt = _parse_datetime(value)
+    return dt.isoformat() if dt else None
+
+
 def _is_valid_server(s) -> bool:
     if not isinstance(s, str) or not s.strip():
         return False
     v = s.strip()
     return bool(re.fullmatch(_IP_RE, v) or re.fullmatch(_DOMAIN_RE, v))
 
+
+def _is_valid_port(value) -> bool:
+    if not str(value).isdigit():
+        return False
+    return 1 <= int(value) <= 65535
+
+
+def _is_valid_secret(value) -> bool:
+    return isinstance(value, str) and bool(re.fullmatch(_SECRET_PATTERN, value))
+
+
+def _proxy_link(server: str, port: str, secret: str) -> str:
+    query = urllib.parse.urlencode({
+        "server": server,
+        "port": str(port),
+        "secret": secret,
+    })
+    return f"tg://proxy?{query}"
+
+
+def _ckey(p: dict) -> tuple:
+    return (
+        str(p.get("server", "")).strip().lower(),
+        str(p.get("port", "")),
+        p.get("secret", ""),
+    )
+
+
+def _latency_key(p: dict):
+    latency = p.get("latency")
+    if isinstance(latency, (int, float)) and not isinstance(latency, bool):
+        return latency
+    return 9999
+
+
+def _proxy_sort_key(p: dict):
+    return (
+        _parse_datetime(p.get("posted_at"))
+        or _parse_datetime(p.get("last_seen"))
+        or datetime.datetime.min.replace(tzinfo=datetime.UTC)
+    )
+
+
+def _remember_proxy(mapping: dict, proxy: dict) -> bool:
+    """Добавляет прокси; при повторе оставляет самую свежую дату публикации."""
+    key = _ckey(proxy)
+    old = mapping.get(key)
+    if old is None:
+        mapping[key] = proxy
+        return True
+
+    new_posted = _parse_datetime(proxy.get("posted_at"))
+    old_posted = _parse_datetime(old.get("posted_at"))
+    if new_posted and (old_posted is None or new_posted > old_posted):
+        old["posted_at"] = proxy["posted_at"]
+        old["source"] = proxy.get("source", old.get("source"))
+    return False
+
+
+def _message_posted_at(node) -> str | None:
+    """Достаёт дату публикации из контейнера сообщения Telegram."""
+    msg = node.find_parent(attrs={"data-post": True})
+    if msg is None:
+        msg = node.find_parent("div", class_="tgme_widget_message")
+    if msg is None:
+        return None
+    time_tag = msg.find("time", attrs={"datetime": True})
+    if time_tag is None:
+        return None
+    return _normalize_datetime(time_tag.get("datetime"))
+
+# ═══════════════════════════════════════════════════════════
+#  ПАРСЕР
+# ═══════════════════════════════════════════════════════════
+
+
 def _parse_channel(url: str) -> list:
     r = requests.get(url, headers=_HEADERS, timeout=15)
     if r.status_code != 200:
         raise RuntimeError(f"HTTP {r.status_code}")
 
-    soup    = BeautifulSoup(r.text, "html.parser")
-    proxies = []
-    seen    = set()
+    soup = BeautifulSoup(r.text, "html.parser")
+    proxies = {}
 
-    # Стратегия 1: готовые tg:// и https://t.me/proxy? ссылки в кнопках
+    # Стратегия 1: готовые tg:// и https://t.me/proxy? ссылки в кнопках.
     for a in soup.find_all("a", href=True):
         href = a["href"]
         if "server=" not in href:
@@ -69,79 +177,117 @@ def _parse_channel(url: str) -> list:
                    .replace("tg://proxy?",          "s://x?")
         try:
             params = urllib.parse.parse_qs(urllib.parse.urlparse(norm).query)
-            server = params.get("server", [None])[0]
-            port   = params.get("port",   [None])[0]
-            secret = params.get("secret", [None])[0]
-        except Exception:
-            continue
+        except (TypeError, ValueError, UnicodeError):
+            params = {}
+        server = params.get("server", [None])[0]
+        port = params.get("port", [None])[0]
+        secret = params.get("secret", [None])[0]
         if not (server and port and secret):
             continue
-        if not _is_valid_server(server):
+        server = server.strip()
+        port = str(port).strip()
+        if not (_is_valid_server(server) and _is_valid_port(port)
+                and _is_valid_secret(secret)):
             continue
-        key = (server.lower(), port, secret)
-        if key in seen:
-            continue
-        seen.add(key)
-        proxies.append({
-            "server": server, "port": port, "secret": secret,
-            "link":   f"tg://proxy?server={server}&port={port}&secret={secret}",
+        _remember_proxy(proxies, {
+            "server": server,
+            "port": str(port),
+            "secret": secret,
+            "link": _proxy_link(server, port, secret),
             "source": url,
+            "posted_at": _message_posted_at(a),
         })
 
-    # Стратегия 2: текст сообщений (значение может быть на следующей строке)
+    # Стратегия 2: текст сообщений (значение может быть на следующей строке).
     for msg in soup.find_all("div", class_="tgme_widget_message_text"):
         text = msg.get_text(separator="\n")
         sm = re.search(
-            r'(?:Server|Сервер|IP)\s*:\s*\n?\s*(%s|%s)' % (_IP_RE, _DOMAIN_RE),
+            rf'(?:Server|Сервер|IP)\s*:\s*\n?\s*({_IP_RE}|{_DOMAIN_RE})',
             text, re.IGNORECASE)
-        pm = re.search(r'(?:Port|Порт)\s*:\s*\n?\s*(\d{1,5})',                   text, re.IGNORECASE)
-        km = re.search(r'(?:Secret|Секрет)\s*:\s*\n?\s*([A-Za-z0-9+/=_-]{10,})', text, re.IGNORECASE)
+        pm = re.search(r'(?:Port|Порт)\s*:\s*\n?\s*(\d{1,5})', text, re.IGNORECASE)
+        km = re.search(
+            rf'(?:Secret|Секрет)\s*:\s*\n?\s*({_SECRET_PATTERN})',
+            text, re.IGNORECASE)
         if not (sm and pm and km):
             continue
-        server, port, secret = sm.group(1).strip(), pm.group(1).strip(), km.group(1).strip()
-        if not _is_valid_server(server):
+        server = sm.group(1).strip()
+        port = pm.group(1).strip()
+        secret = km.group(1).strip()
+        if not (_is_valid_server(server) and _is_valid_port(port)
+                and _is_valid_secret(secret)):
             continue
-        key = (server.lower(), port, secret)
-        if key in seen:
-            continue
-        seen.add(key)
-        proxies.append({
-            "server": server, "port": port, "secret": secret,
-            "link":   f"tg://proxy?server={server}&port={port}&secret={secret}",
+        _remember_proxy(proxies, {
+            "server": server,
+            "port": port,
+            "secret": secret,
+            "link": _proxy_link(server, port, secret),
             "source": url,
+            "posted_at": _message_posted_at(msg),
         })
 
-    return proxies
+    return list(proxies.values())
+
 
 def parse_all(channels: list) -> tuple:
     """Возвращает (список прокси, число каналов, которые не удалось загрузить)."""
-    all_proxies = []
-    global_seen = set()
+    all_proxies = {}
     failed = 0
     for url in channels:
         try:
             found = _parse_channel(url)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 — ошибка одного канала не должна ронять остальные
             failed += 1
             print(f"[parser] {url} → ОШИБКА: {e}")
             continue
         added = 0
         for p in found:
-            key = (p["server"].lower(), p["port"], p["secret"])
-            if key not in global_seen:
-                global_seen.add(key)
-                all_proxies.append(p)
+            if _remember_proxy(all_proxies, p):
                 added += 1
         print(f"[parser] {url} → {len(found)} найдено, +{added} уникальных")
+
     if failed:
         print(f"::warning::Не удалось загрузить каналов: {failed} из {len(channels)}")
-    return all_proxies, failed
+    no_date = sum(1 for p in all_proxies.values() if not p.get("posted_at"))
+    if no_date:
+        print(f"::warning::Не удалось определить дату публикации у {no_date} прокси")
+    return list(all_proxies.values()), failed
 
 # ═══════════════════════════════════════════════════════════
 #  TCP-ПРОВЕРКА
 #  ⚠️ Показывает только что порт открыт — не гарантирует
-#  работу MTProto. Проверяйте прокси в самом Telegram.
+#  работу MTProto. Проверяем только публичные IP, без доступа
+#  к loopback/private/link-local адресам.
 # ═══════════════════════════════════════════════════════════
+
+
+def _resolve_public_ips(server: str, port: int) -> list:
+    """Возвращает публичные IP либо [], если адрес не публичный."""
+    if re.fullmatch(_IP_RE, server):
+        candidates = [server]
+    else:
+        try:
+            infos = socket.getaddrinfo(server, port, type=socket.SOCK_STREAM)
+        except OSError:
+            return []
+        candidates = [info[4][0] for info in infos]
+
+    if not candidates:
+        return []
+
+    result = []
+    for ip in candidates:
+        try:
+            addr = ipaddress.ip_address(ip.split("%", 1)[0])
+        except ValueError:
+            return []
+        if addr.version == 6 and addr.ipv4_mapped:
+            addr = addr.ipv4_mapped
+        if not addr.is_global or addr.is_multicast or addr.is_reserved:
+            return []
+        if ip not in result:
+            result.append(ip)
+    return result
+
 
 def _tcp_check(proxy: dict) -> dict:
     server = proxy.get("server", "")
@@ -149,14 +295,21 @@ def _tcp_check(proxy: dict) -> dict:
         port = int(proxy.get("port", 0))
     except (ValueError, TypeError):
         return {**proxy, "alive": False, "latency": None}
-    import time
-    start = time.monotonic()
-    try:
-        with socket.create_connection((server, port), timeout=TCP_TIMEOUT):
-            latency = round((time.monotonic() - start) * 1000)
-        return {**proxy, "alive": True, "latency": latency}
-    except OSError:
+    if not _is_valid_port(port):
         return {**proxy, "alive": False, "latency": None}
+
+    # Подключаемся только к уже разрешённому публичному IP,
+    # чтобы исключить DNS-rebinding между проверкой и connect.
+    for ip in _resolve_public_ips(server, port):
+        start = time.monotonic()
+        try:
+            with socket.create_connection((ip, port), timeout=TCP_TIMEOUT):
+                latency = round((time.monotonic() - start) * 1000)
+            return {**proxy, "alive": True, "latency": latency}
+        except OSError:
+            continue
+    return {**proxy, "alive": False, "latency": None}
+
 
 def check_all(proxies: list) -> list:
     if not proxies:
@@ -167,10 +320,11 @@ def check_all(proxies: list) -> list:
         for f in as_completed(futures):
             try:
                 results.append(f.result())
-            except Exception:
+            except Exception as e:  # noqa: BLE001 — один сбой не должен ронять пул
+                print(f"[checker] Ошибка проверки {futures[f].get('server', '?')}: {e}")
                 results.append({**futures[f], "alive": False, "latency": None})
-    alive = sorted([p for p in results if p["alive"]],     key=lambda x: x["latency"])
-    dead  =        [p for p in results if not p["alive"]]
+    alive = sorted((p for p in results if p["alive"]), key=_latency_key)
+    dead = [p for p in results if not p["alive"]]
     print(f"[checker] Проверено: {len(proxies)} | Живых: {len(alive)} | Мёртвых: {len(dead)}")
     return alive + dead
 
@@ -178,8 +332,47 @@ def check_all(proxies: list) -> list:
 #  КЕШ  (data/proxies.json)
 # ═══════════════════════════════════════════════════════════
 
-def _today() -> str:
-    return datetime.date.today().isoformat()
+
+def _normalize_cache_item(item):
+    if not isinstance(item, dict):
+        return None
+    server = item.get("server")
+    port = item.get("port")
+    secret = item.get("secret")
+    if not (_is_valid_server(server) and _is_valid_port(port)
+            and _is_valid_secret(secret)):
+        return None
+
+    last_seen = item.get("last_seen")
+    if not _parse_datetime(last_seen):
+        return None
+    first_seen = item.get("first_seen")
+    if not _parse_datetime(first_seen):
+        first_seen = last_seen
+
+    latency = item.get("latency")
+    if (not isinstance(latency, (int, float)) or isinstance(latency, bool)
+            or latency < 0):
+        latency = None
+
+    p = dict(item)
+    p.update({
+        "server": server.strip(),
+        "port": str(port),
+        "secret": secret,
+        "link": _proxy_link(server.strip(), port, secret),
+        "first_seen": first_seen,
+        "last_seen": last_seen,
+        "alive": item.get("alive") if isinstance(item.get("alive"), bool) else False,
+        "latency": latency,
+    })
+    posted_at = _normalize_datetime(item.get("posted_at"))
+    if posted_at:
+        p["posted_at"] = posted_at
+    else:
+        p.pop("posted_at", None)
+    return p
+
 
 def cache_load() -> list:
     if not os.path.exists(CACHE_FILE):
@@ -187,64 +380,105 @@ def cache_load() -> list:
     try:
         with open(CACHE_FILE, encoding="utf-8") as f:
             data = json.load(f)
-        return data if isinstance(data, list) else []
-    except Exception:
+    except (OSError, UnicodeError, json.JSONDecodeError) as e:
+        print(f"::warning::Не удалось прочитать {CACHE_FILE}: {e}. Кеш будет пересоздан.")
+        return []
+    if not isinstance(data, list):
+        print(f"::warning::{CACHE_FILE} имеет неверный формат. Кеш будет пересоздан.")
         return []
 
+    valid = [p for p in (_normalize_cache_item(item) for item in data)
+             if p is not None]
+    if len(valid) != len(data):
+        print(f"::warning::Отброшено повреждённых записей кеша: {len(data) - len(valid)}")
+    return valid
+
+
 def cache_save(proxies: list) -> None:
-    os.makedirs(os.path.dirname(CACHE_FILE), exist_ok=True)
-    with open(CACHE_FILE, "w", encoding="utf-8") as f:
+    directory = os.path.dirname(CACHE_FILE)
+    if directory:
+        os.makedirs(directory, exist_ok=True)
+    tmp = f"{CACHE_FILE}.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(proxies, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, CACHE_FILE)
+
 
 def cache_merge(cached: list, fresh: list) -> list:
-    today   = _today()
-    cutoff  = (datetime.date.today() - datetime.timedelta(days=HISTORY_DAYS)).isoformat()
-    index   = {_ckey(p): p for p in cached}
+    today = _today()
+    cutoff = datetime.date.today() - datetime.timedelta(days=HISTORY_DAYS)
+    index = {_ckey(p): dict(p) for p in cached}
+
     for p in fresh:
         k = _ckey(p)
         if k in index:
-            index[k].update({
+            old = index[k]
+            old.update({
                 "last_seen": today,
-                "alive":     p.get("alive",   index[k].get("alive")),
-                "latency":   p.get("latency", index[k].get("latency")),
-                "source":    p.get("source",  index[k].get("source")),
+                "alive": p.get("alive", old.get("alive")),
+                "latency": p.get("latency", old.get("latency")),
+                "source": p.get("source", old.get("source")),
             })
+            new_posted = _normalize_datetime(p.get("posted_at"))
+            old_posted = _normalize_datetime(old.get("posted_at"))
+            if new_posted and (old_posted is None
+                               or _parse_datetime(new_posted) > _parse_datetime(old_posted)):
+                old["posted_at"] = new_posted
         else:
-            index[k] = {**p, "first_seen": today, "last_seen": today,
-                        "alive": p.get("alive"), "latency": p.get("latency")}
-    result = [v for v in index.values() if v.get("last_seen", today) >= cutoff]
-    print(f"[cache] В кеше: {len(result)} (удалено устаревших: {len(index)-len(result)})")
+            index[k] = {
+                **p,
+                "posted_at": _normalize_datetime(p.get("posted_at")),
+                "first_seen": today,
+                "last_seen": today,
+                "alive": p.get("alive"),
+                "latency": p.get("latency"),
+            }
+
+    result = []
+    for value in index.values():
+        last_seen = _parse_datetime(value.get("last_seen"))
+        if last_seen and last_seen.date() >= cutoff:
+            result.append(value)
+    print(f"[cache] В кеше: {len(result)} (удалено устаревших: {len(index) - len(result)})")
     return result
 
+
 def cache_get_fresh(cached: list) -> list:
-    today = _today()
-    fresh = [p for p in cached if p.get("last_seen") == today]
-    # Живые по latency, мёртвые в конце
-    alive = sorted([p for p in fresh if p.get("alive")],  key=lambda x: x.get("latency") or 9999)
+    """Прокси, опубликованные за последние FRESH_HOURS часов."""
+    cutoff = datetime.datetime.now(datetime.UTC) - datetime.timedelta(hours=FRESH_HOURS)
+    fresh = []
+    for p in cached:
+        posted = _parse_datetime(p.get("posted_at"))
+        if posted and posted >= cutoff:
+            fresh.append(p)
+    alive = sorted((p for p in fresh if p.get("alive")), key=_latency_key)
     other = [p for p in fresh if not p.get("alive")]
     return alive + other
+
 
 def cache_get_recent_alive(cached: list) -> list:
     """Живые по последней проверке за последние FALLBACK_DAYS дней.
 
-    Нужны, если каналы не дали свежих прокси или GitHub пропустил запуск.
+    Нужны, если свежих публикаций нет или GitHub пропустил запуск.
     Перед показом они обязательно перепроверяются через TCP.
     """
-    cutoff = (datetime.date.today() - datetime.timedelta(days=FALLBACK_DAYS)).isoformat()
-    recent = [
-        p for p in cached
-        if p.get("alive") and p.get("last_seen", "") >= cutoff
-    ]
-    return sorted(recent, key=lambda x: x.get("latency") or 9999)
+    cutoff = datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=FALLBACK_DAYS)
+    recent = []
+    for p in cached:
+        last_seen = _parse_datetime(p.get("last_seen"))
+        if p.get("alive") and last_seen and last_seen >= cutoff:
+            recent.append(p)
+    return sorted(recent, key=_latency_key)
+
 
 def cache_get_archive(cached: list) -> list:
-    today = _today()
-    # Всё, что не свежее сегодня, плюс сегодняшние мёртвые.
-    old = [
-        p for p in cached
-        if p.get("last_seen", "") < today or p.get("alive") is False
-    ]
-    return sorted(old, key=lambda x: x.get("last_seen", ""), reverse=True)
+    """Всё, что не показано как свежее живое, включая свежие мёртвые."""
+    fresh_alive_keys = {
+        _ckey(p) for p in cache_get_fresh(cached) if p.get("alive")
+    }
+    old = [p for p in cached if _ckey(p) not in fresh_alive_keys]
+    return sorted(old, key=_proxy_sort_key, reverse=True)
+
 
 def update_check_status(cached: list, checked: list) -> None:
     """Обновляет alive/latency в кеше, не меняя даты last_seen."""
@@ -254,9 +488,6 @@ def update_check_status(cached: list, checked: list) -> None:
         if item is not None:
             item["alive"] = p.get("alive")
             item["latency"] = p.get("latency")
-
-def _ckey(p: dict) -> tuple:
-    return (p.get("server", "").lower(), p.get("port", ""), p.get("secret", ""))
 
 # ═══════════════════════════════════════════════════════════
 #  ГЕНЕРАТОР HTML
@@ -306,17 +537,19 @@ h2 { text-align: center; color: #2481cc; margin-bottom: 4px; }
 .fallback-note { background: #e8f4fd; border-color: #90caf9; color: #345; }
 """
 
+
 def _card(p: dict, idx: int, show_date: bool = False) -> str:
-    alive   = p.get("alive")
+    alive = p.get("alive")
     latency = p.get("latency")
+    latency_text = html.escape(str(latency)) if isinstance(latency, (int, float)) else "—"
     if alive is True:
-        cls   = "alive"
-        sbadge = f'<span class="badge badge-alive">&#9989; {latency} ms</span>'
+        cls = "alive"
+        sbadge = f'<span class="badge badge-alive">&#9989; {latency_text} ms</span>'
     elif alive is False:
-        cls   = "dead"
+        cls = "dead"
         sbadge = '<span class="badge badge-dead">&#10060; недоступен</span>'
     else:
-        cls   = "unknown"
+        cls = "unknown"
         sbadge = '<span class="badge badge-warn">&#10067; не проверен</span>'
 
     new_badge = (
@@ -325,27 +558,40 @@ def _card(p: dict, idx: int, show_date: bool = False) -> str:
     )
     date_line = ""
     if show_date:
-        date_line = f'<div class="meta">Обновлён: {p.get("last_seen","")} | Впервые: {p.get("first_seen","")}</div>'
+        last_seen = html.escape(str(p.get("last_seen", "")))
+        first_seen = html.escape(str(p.get("first_seen", "")))
+        date_line = f'<div class="meta">Обновлён: {last_seen} | Впервые: {first_seen}</div>'
+
+    server = html.escape(str(p.get("server", "")))
+    port = html.escape(str(p.get("port", "")))
+    secret = html.escape(str(p.get("secret", "")))
+    link = html.escape(str(p.get("link", "")), quote=True)
 
     return f"""
     <div class="proxy-card {cls}">
         {date_line}
         <div class="proxy-info">
             <b>#{idx}</b>{new_badge}{sbadge}<br>
-            &#128205; <b>Сервер:</b> {p['server']}<br>
-            &#128299; <b>Порт:</b> {p['port']}<br>
-            &#128273; <b>Секрет:</b> <small style="color:#666;">{p['secret']}</small>
+            &#128205; <b>Сервер:</b> {server}<br>
+            &#128299; <b>Порт:</b> {port}<br>
+            &#128273; <b>Секрет:</b> <small style="color:#666;">{secret}</small>
         </div>
-        <a class="btn" href="{p['link']}">Подключить в Telegram</a>
+        <a class="btn" href="{link}">Подключить в Telegram</a>
     </div>"""
+
 
 def _page(title: str, heading: str, subtitle: str, cards_html: str,
          updated: str, notice: str = "") -> str:
+    updated = html.escape(str(updated))
     nav = (
         '<div class="nav">'
         '<a href="index.html">&#128640; Свежие</a> &bull; '
         '<a href="archive.html">&#128196; Архив 7 дней</a>'
         '</div>'
+    )
+    csp = (
+        "default-src 'none'; style-src 'unsafe-inline'; script-src 'none'; "
+        "base-uri 'none'; form-action 'none'"
     )
     tcp_note = (
         '<div class="tcp-note">'
@@ -364,6 +610,7 @@ def _page(title: str, heading: str, subtitle: str, cards_html: str,
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="{csp}">
     <title>{title}</title>
     <style>{_CSS}</style>
 </head>
@@ -379,13 +626,37 @@ def _page(title: str, heading: str, subtitle: str, cards_html: str,
 </html>
 """
 
+
+def _diversify(proxies: list, limit: int) -> list:
+    """Ограничивает число карточек одного сервера, сохраняя порядок по скорости."""
+    if limit <= 0:
+        return []
+    selected = []
+    deferred = []
+    counts = {}
+    for p in proxies:
+        server = str(p.get("server", "")).lower()
+        if counts.get(server, 0) < MAX_PER_SERVER:
+            selected.append(p)
+            counts[server] = counts.get(server, 0) + 1
+            if len(selected) >= limit:
+                return selected
+        else:
+            deferred.append(p)
+    for p in deferred:
+        selected.append(p)
+        if len(selected) >= limit:
+            break
+    return selected
+
+
 def generate_html(fresh: list, archive: list, updated: str,
                   fallback_used: bool = False,
                   channels_failed: int = 0) -> None:
     os.makedirs("docs", exist_ok=True)
 
     # --- index.html ---
-    display = fresh[:MAX_FRESH]
+    display = _diversify(fresh, MAX_FRESH)
     if display:
         cards = "".join(_card(p, i, False) for i, p in enumerate(display, 1))
     else:
@@ -398,13 +669,14 @@ def generate_html(fresh: list, archive: list, updated: str,
 
     notices = []
     if fallback_used:
-        subtitle = "Показаны недавние живые — свежих публикаций пока нет"
+        subtitle = f"Свежих за {FRESH_HOURS} ч нет — показаны недавние живые"
         notices.append(
-            '&#9851;&#65039; <b>Резервный список:</b> сегодняшних живых прокси нет. '
+            '&#9851;&#65039; <b>Резервный список:</b> свежих живых прокси '
+            f'за последние {FRESH_HOURS} часов нет. '
             'Недавние прокси ниже только что перепроверены по TCP.'
         )
     else:
-        subtitle = "Живые прокси из сегодняшних постов"
+        subtitle = f"Живые прокси из постов за последние {FRESH_HOURS} часов"
 
     if channels_failed and channels_failed >= len(CHANNELS):
         notices.append(
@@ -451,8 +723,9 @@ def generate_html(fresh: list, archive: list, updated: str,
 #  MAIN
 # ═══════════════════════════════════════════════════════════
 
+
 def main():
-    started = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    started = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d %H:%M UTC")
     print(f"\n{'='*55}\n  Запуск: {started}\n{'='*55}\n")
 
     # 1. Кеш
@@ -476,14 +749,14 @@ def main():
     cache_save(merged)
     print()
 
-    # 5. Срезы
-    fresh_today = cache_get_fresh(merged)
-    fresh_alive = [p for p in fresh_today if p.get("alive")]
+    # 5. Срезы: свежие — по дате публикации, а не по дате обхода канала.
+    fresh_recent = cache_get_fresh(merged)
+    fresh_alive = [p for p in fresh_recent if p.get("alive")]
     display = fresh_alive
     fallback_used = False
 
-    # Если свежих живых нет (новый день, пустые каналы или пропущенный
-    # запуск GitHub), перепроверяем недавние живые и не оставляем главную пустой.
+    # Если свежих живых нет, перепроверяем недавние живые
+    # и не оставляем главную пустой.
     if not display:
         candidates = cache_get_recent_alive(merged)
         if candidates:
@@ -497,6 +770,7 @@ def main():
             print()
 
     archive = cache_get_archive(merged)
+    shown_count = min(len(display), MAX_FRESH)
 
     # 6. HTML
     print("[main] ── HTML ──")
@@ -509,14 +783,15 @@ def main():
         f.write(
             f"Запуск: {started}\n"
             f"Каналов: {len(CHANNELS)} (не загрузилось: {failed_channels})\n"
-            f"Свежих сегодня: {len(fresh_today)} (живых TCP: {len(fresh_alive)})\n"
-            f"На главной: {len(display)}"
+            f"Свежих за {FRESH_HOURS} ч: {len(fresh_recent)} "
+            f"(живых TCP: {len(fresh_alive)})\n"
+            f"На главной: {shown_count}"
             f"{' (резервный список)' if fallback_used else ''}\n"
             f"В архиве: {len(archive)}\n"
             f"Всего в кеше: {len(merged)}\n"
         )
 
-    print(f"[main] ✅ Готово. На главной: {len(display)}, архив: {len(archive)}")
+    print(f"[main] ✅ Готово. На главной: {shown_count}, архив: {len(archive)}")
     print(f"{'='*55}\n")
 
 
