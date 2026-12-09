@@ -240,7 +240,8 @@ class CacheTests(unittest.TestCase):
             path = root / "data/proxies.json"
             path.parent.mkdir(parents=True)
             path.write_text(json.dumps([valid, bad_date, bad_secret]), encoding="utf-8")
-            loaded = up.cache_load()
+            with contextlib.redirect_stdout(io.StringIO()):
+                loaded = up.cache_load()
         self.assertEqual(len(loaded), 1)
         self.assertEqual(loaded[0]["server"], "proxy.example.com")
         self.assertIn("secret=abc%2Bdef%2Fghi%3D%3D", loaded[0]["link"])
