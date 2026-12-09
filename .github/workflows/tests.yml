@@ -1,0 +1,46 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - 'update_proxies.py'
+      - 'tests/**'
+      - 'scripts/**'
+      - 'requirements.txt'
+      - 'requirements-dev.txt'
+      - '.github/workflows/tests.yml'
+      - '.github/workflows/auto_parse.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Проверка репозитория
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Установка Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11'
+
+      - name: Установка зависимостей
+        run: pip install -r requirements-dev.txt
+
+      - name: Линтер
+        run: ruff check update_proxies.py tests
+
+      - name: Тесты
+        run: python -m unittest discover -s tests -v
+
+      - name: Проверка shell-скриптов
+        run: bash -n scripts/trigger_update.sh
+
+      - name: Проверка синтаксиса
+        run: python -m py_compile update_proxies.py

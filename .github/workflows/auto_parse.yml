@@ -2,47 +2,81 @@ name: Auto Update Proxies Website
 
 on:
   schedule:
+    # Внешний триггер для стабильного ежечасного запуска: scripts/trigger_update.sh
     - cron: '17 * * * *'
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: auto-update-proxies
+  cancel-in-progress: false
+
+env:
+  TZ: UTC
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Проверка репозитория
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: main
+          fetch-depth: 0
 
       - name: Установка Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.11'
 
       - name: Установка библиотек
-        run: pip install requests beautifulsoup4
+        run: pip install -r requirements.txt
 
       - name: Создать папки
         run: mkdir -p data docs
 
+      - name: Тесты
+        run: python -m unittest discover -s tests -v
+
       - name: Запуск парсера
         run: python update_proxies.py
 
+      - name: Проверка результата
+        run: |
+          set -euo pipefail
+          python -m py_compile update_proxies.py
+          python -m json.tool data/proxies.json > /dev/null
+          test -s docs/index.html
+          test -s docs/archive.html
+          test -s last_run.txt
+
       - name: Сохранение изменений
         run: |
-                git config --global user.name  "GitHub Action"
-                git config --global user.email "action@github.com"
-                rm -f index.html
-                git rm --cached index.html 2>/dev/null || true
-                git add docs/index.html docs/archive.html data/proxies.json last_run.txt
-                git diff --quiet && git diff --staged --quiet && exit 0
-                git commit -m "auto: обновление прокси $(date -u '+%Y-%m-%d %H:%M UTC')"
-                for i in 1 2 3; do
-                  git push && break
-                  echo "Push attempt $i failed, retrying in 15s..."
-                  sleep 15
-                done
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/index.html docs/archive.html data/proxies.json last_run.txt
+
+          if git diff --cached --quiet; then
+            echo "Изменений нет — коммит не нужен"
+            exit 0
+          fi
+
+          git commit -m "auto: обновление прокси $(date -u '+%Y-%m-%d %H:%M UTC')"
+
+          for i in 1 2 3 4 5; do
+            if git pull --rebase origin main && git push origin HEAD:main; then
+              echo "Изменения опубликованы"
+              exit 0
+            fi
+            git rebase --abort 2>/dev/null || true
+            echo "Push attempt $i failed, retrying..."
+            sleep $((i * 5))
+          done
+
+          echo "::error::Не удалось отправить изменения в main после 5 попыток"
+          exit 1
