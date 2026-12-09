@@ -44,6 +44,7 @@ CACHE_FILE      = "data/proxies.json"
 _IP_RE     = r'\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}'
 _DOMAIN_RE = r'[a-zA-Z0-9][a-zA-Z0-9\-]*(?:\.[a-zA-Z0-9][a-zA-Z0-9\-]*)*\.[a-zA-Z]{2,6}'
 _SECRET_PATTERN = r'[A-Za-z0-9+/=_-]{10,512}'
+_VALUE_PREFIX = "[\\s`\"']*"  # пробелы/кавычки/backticks вокруг значения
 _HEADERS   = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -78,11 +79,16 @@ def _normalize_datetime(value):
     return dt.isoformat() if dt else None
 
 
+def _normalize_server(value) -> str:
+    """Убирает пробелы и корневую точку FQDN: example.com. → example.com."""
+    if not isinstance(value, str):
+        return ""
+    return value.strip().rstrip(".")
+
+
 def _is_valid_server(s) -> bool:
-    if not isinstance(s, str) or not s.strip():
-        return False
-    v = s.strip()
-    return bool(re.fullmatch(_IP_RE, v) or re.fullmatch(_DOMAIN_RE, v))
+    v = _normalize_server(s)
+    return bool(v and (re.fullmatch(_IP_RE, v) or re.fullmatch(_DOMAIN_RE, v)))
 
 
 def _is_valid_port(value) -> bool:
@@ -97,8 +103,8 @@ def _is_valid_secret(value) -> bool:
 
 def _proxy_link(server: str, port: str, secret: str) -> str:
     query = urllib.parse.urlencode({
-        "server": server,
-        "port": str(port),
+        "server": _normalize_server(server),
+        "port": str(port).strip(),
         "secret": secret,
     })
     return f"tg://proxy?{query}"
@@ -106,7 +112,7 @@ def _proxy_link(server: str, port: str, secret: str) -> str:
 
 def _ckey(p: dict) -> tuple:
     return (
-        str(p.get("server", "")).strip().lower(),
+        _normalize_server(p.get("server", "")).lower(),
         str(p.get("port", "")),
         p.get("secret", ""),
     )
@@ -176,16 +182,16 @@ def _parse_channel(url: str) -> list:
         norm = href.replace("https://t.me/proxy?", "s://x?") \
                    .replace("tg://proxy?",          "s://x?")
         try:
-            params = urllib.parse.parse_qs(urllib.parse.urlparse(norm).query)
+            query = urllib.parse.urlparse(norm).query
+            # parse_qs превращает '+' в пробел, а '+' в MTProto-секрете значим.
+            params = urllib.parse.parse_qs(query.replace("+", "%2B"))
         except (TypeError, ValueError, UnicodeError):
             params = {}
-        server = params.get("server", [None])[0]
-        port = params.get("port", [None])[0]
+        server = _normalize_server(params.get("server", [None])[0])
+        port = str(params.get("port", [None])[0]).strip()
         secret = params.get("secret", [None])[0]
         if not (server and port and secret):
             continue
-        server = server.strip()
-        port = str(port).strip()
         if not (_is_valid_server(server) and _is_valid_port(port)
                 and _is_valid_secret(secret)):
             continue
@@ -202,15 +208,19 @@ def _parse_channel(url: str) -> list:
     for msg in soup.find_all("div", class_="tgme_widget_message_text"):
         text = msg.get_text(separator="\n")
         sm = re.search(
-            rf'(?:Server|Сервер|IP)\s*:\s*\n?\s*({_IP_RE}|{_DOMAIN_RE})',
+            r'(?:Server|Сервер|IP)\s*:\s*' + _VALUE_PREFIX
+            + rf'({_IP_RE}|{_DOMAIN_RE})',
             text, re.IGNORECASE)
-        pm = re.search(r'(?:Port|Порт)\s*:\s*\n?\s*(\d{1,5})', text, re.IGNORECASE)
+        pm = re.search(
+            r'(?:Port|Порт)\s*:\s*' + _VALUE_PREFIX + r'(\d{1,5})',
+            text, re.IGNORECASE)
         km = re.search(
-            rf'(?:Secret|Секрет)\s*:\s*\n?\s*({_SECRET_PATTERN})',
+            r'(?:Secret|Секрет)\s*:\s*' + _VALUE_PREFIX
+            + rf'({_SECRET_PATTERN})',
             text, re.IGNORECASE)
         if not (sm and pm and km):
             continue
-        server = sm.group(1).strip()
+        server = _normalize_server(sm.group(1))
         port = pm.group(1).strip()
         secret = km.group(1).strip()
         if not (_is_valid_server(server) and _is_valid_port(port)
@@ -262,6 +272,9 @@ def parse_all(channels: list) -> tuple:
 
 def _resolve_public_ips(server: str, port: int) -> list:
     """Возвращает публичные IP либо [], если адрес не публичный."""
+    server = _normalize_server(server)
+    if not server:
+        return []
     if re.fullmatch(_IP_RE, server):
         candidates = [server]
     else:
@@ -336,7 +349,7 @@ def check_all(proxies: list) -> list:
 def _normalize_cache_item(item):
     if not isinstance(item, dict):
         return None
-    server = item.get("server")
+    server = _normalize_server(item.get("server"))
     port = item.get("port")
     secret = item.get("secret")
     if not (_is_valid_server(server) and _is_valid_port(port)
@@ -357,10 +370,10 @@ def _normalize_cache_item(item):
 
     p = dict(item)
     p.update({
-        "server": server.strip(),
-        "port": str(port),
+        "server": server,
+        "port": str(port).strip(),
         "secret": secret,
-        "link": _proxy_link(server.strip(), port, secret),
+        "link": _proxy_link(server, port, secret),
         "first_seen": first_seen,
         "last_seen": last_seen,
         "alive": item.get("alive") if isinstance(item.get("alive"), bool) else False,
