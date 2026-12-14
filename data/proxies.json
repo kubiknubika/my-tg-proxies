@@ -6,7 +6,7 @@
     "link": "tg://proxy?server=mash.drproxy.pro&port=443&secret=dda5a7b5711e648c7bd534e4e87de2241b",
     "source": "https://t.me/s/mtproto_proxy",
     "alive": true,
-    "latency": 12,
+    "latency": 31,
     "first_seen": "2026-05-20",
     "last_seen": "2026-12-14",
     "posted_at": "2019-04-14T04:33:01+00:00"
@@ -18,7 +18,7 @@
     "link": "tg://proxy?server=95.217.135.241&port=443&secret=7pJZSUjIp-43RmluNUkNmWNkbnMuZ29vZ2clLmNvbQ%3D%3D",
     "source": "https://t.me/s/MTProtoProxies",
     "alive": true,
-    "latency": 163,
+    "latency": 124,
     "first_seen": "2026-05-20",
     "last_seen": "2026-12-14",
     "posted_at": "2023-02-07T16:00:21+00:00"
@@ -30,7 +30,7 @@
     "link": "tg://proxy?server=95.217.135.241&port=443&secret=7pJZSUjIp-43RmluNUkNmWNkbnMuZ29vZ2xlLmNvbG%3D%3D",
     "source": "https://t.me/s/MTProtoProxies",
     "alive": true,
-    "latency": 161,
+    "latency": 141,
     "first_seen": "2026-05-20",
     "last_seen": "2026-12-14",
     "posted_at": "2023-02-07T10:00:19+00:00"
@@ -42,7 +42,7 @@
     "link": "tg://proxy?server=95.217.135.241&port=443&secret=7pJZSUjIp-43RmluNUkNmWNkbnMuZ28vZ2xlImNvbG%3D%3D",
     "source": "https://t.me/s/MTProtoProxies",
     "alive": true,
-    "latency": 167,
+    "latency": 133,
     "first_seen": "2026-05-20",
     "last_seen": "2026-12-14",
     "posted_at": "2023-02-05T10:00:20+00:00"
@@ -54,7 +54,7 @@
     "link": "tg://proxy?server=95.217.135.241&port=443&secret=7pJZSUjIp-43RmluNUkNmWNkbnMuZ18vZ3xlLmNvbQ%3D%3D",
     "source": "https://t.me/s/MTProtoProxies",
     "alive": true,
-    "latency": 171,
+    "latency": 126,
     "first_seen": "2026-05-20",
     "last_seen": "2026-12-14",
     "posted_at": "2023-02-09T10:00:22+00:00"
@@ -66,7 +66,7 @@
     "link": "tg://proxy?server=95.217.135.241&port=443&secret=7pJZSUjIp-43RmluNUkNmWNkbnMuZ29vZ3xlLmNvbQ%3D%3D",
     "source": "https://t.me/s/MTProtoProxies",
     "alive": true,
-    "latency": 164,
+    "latency": 141,
     "first_seen": "2026-05-20",
     "last_seen": "2026-12-14",
     "posted_at": "2023-02-10T10:00:20+00:00"
@@ -78,7 +78,7 @@
     "link": "tg://proxy?server=95.217.135.241&port=443&secret=7pJZSUjIp-43RmluNUkNmWNkbnMuZ29vZ2xlLmNvbQ%3Dm",
     "source": "https://t.me/s/MTProtoProxies",
     "alive": true,
-    "latency": 163,
+    "latency": 140,
     "first_seen": "2026-05-20",
     "last_seen": "2026-12-14",
     "posted_at": "2023-02-08T10:00:20+00:00"
@@ -90,7 +90,7 @@
     "link": "tg://proxy?server=95.217.135.241&port=443&secret=7pJZSUjIp-43RmluNUkNmWNkbnMuZ19vZ2xlLmNvbQ%3D%3D",
     "source": "https://t.me/s/MTProtoProxies",
     "alive": true,
-    "latency": 159,
+    "latency": 132,
     "first_seen": "2026-05-20",
     "last_seen": "2026-12-14",
     "posted_at": "2023-02-13T16:00:23+00:00"
@@ -102,7 +102,7 @@
     "link": "tg://proxy?server=95.217.135.241&port=443&secret=7pJZSUjIp-43RmluNUkNmWNkbnMuZ15vZ2xlLmNvbQ%3D%3D",
     "source": "https://t.me/s/MTProtoProxies",
     "alive": true,
-    "latency": 158,
+    "latency": 139,
     "first_seen": "2026-05-20",
     "last_seen": "2026-12-14",
     "posted_at": "2023-02-12T10:00:23+00:00"
@@ -114,7 +114,7 @@
     "link": "tg://proxy?server=95.217.135.241&port=443&secret=7pJZSUjIp-43RmluNUkNmWNkbnMuZ18vZ2xlLmNvbQ%3D%3D",
     "source": "https://t.me/s/MTProtoProxies",
     "alive": true,
-    "latency": 161,
+    "latency": 134,
     "first_seen": "2026-05-20",
     "last_seen": "2026-12-14",
     "posted_at": "2023-02-13T10:00:21+00:00"
@@ -126,7 +126,7 @@
     "link": "tg://proxy?server=95.217.135.241&port=443&secret=7pJZSUjIp-43RmluNUkNmWNkbnMuZ14vZ2xlLmNvbQ%3D%3D",
     "source": "https://t.me/s/MTProtoProxies",
     "alive": true,
-    "latency": 158,
+    "latency": 137,
     "first_seen": "2026-05-20",
     "last_seen": "2026-12-14",
     "posted_at": "2023-02-11T10:00:20+00:00"
@@ -138,7 +138,7 @@
     "link": "tg://proxy?server=95.217.135.241&port=443&secret=7pJZSUjIp-43RmluNUkNmWNkbnMuZ11vZ2xlLmNvbQ%3D%3D",
     "source": "https://t.me/s/MTProtoProxies",
     "alive": true,
-    "latency": 162,
+    "latency": 134,
     "first_seen": "2026-05-20",
     "last_seen": "2026-12-14",
     "posted_at": "2023-02-14T10:00:17+00:00"
@@ -150,7 +150,7 @@
     "link": "tg://proxy?server=95.217.135.241&port=443&secret=7pJZSUjIp-43RmluNUkNmWNkbnMuZ29vZ2xlImNvbG%3D%3D",
     "source": "https://t.me/s/MTProtoProxies",
     "alive": true,
-    "latency": 162,
+    "latency": 133,
     "first_seen": "2026-05-20",
     "last_seen": "2026-12-14",
     "posted_at": "2023-02-06T10:00:19+00:00"
@@ -354,10 +354,10 @@
     "link": "tg://proxy?server=ving.mozitop.co.uk&port=8443&secret=eeNEgYdJvXrFGRMCIMJdCQ",
     "source": "https://t.me/s/ProxyMTProto",
     "alive": true,
-    "latency": 195,
+    "latency": 125,
     "first_seen": "2026-08-07",
-    "last_seen": "2026-12-12",
-    "posted_at": "2026-12-12T15:00:00+00:00"
+    "last_seen": "2026-12-14",
+    "posted_at": "2026-12-14T07:00:00+00:00"
   },
   {
     "server": "premium.speed-benz.co.uk",
@@ -366,10 +366,10 @@
     "link": "tg://proxy?server=premium.speed-benz.co.uk&port=8443&secret=eeNEgYdJvXrFGRMCIMJdCQ",
     "source": "https://t.me/s/ProxyMTProto",
     "alive": true,
-    "latency": 168,
+    "latency": 111,
     "first_seen": "2026-08-09",
-    "last_seen": "2026-12-12",
-    "posted_at": "2026-12-12T15:00:00+00:00"
+    "last_seen": "2026-12-14",
+    "posted_at": "2026-12-14T07:00:00+00:00"
   },
   {
     "server": "dns.speed-benz.co.uk",
@@ -378,10 +378,10 @@
     "link": "tg://proxy?server=dns.speed-benz.co.uk&port=8443&secret=eeNEgYdJvXrFGRMCIMJdCQ",
     "source": "https://t.me/s/ProxyMTProto",
     "alive": true,
-    "latency": 141,
+    "latency": 117,
     "first_seen": "2026-08-09",
     "last_seen": "2026-12-14",
-    "posted_at": "2026-12-13T12:00:00+00:00"
+    "posted_at": "2026-12-14T07:00:00+00:00"
   },
   {
     "server": "ccc.horizon555.co.uk",
@@ -402,10 +402,10 @@
     "link": "tg://proxy?server=ir.closcloud.co.uk&port=8443&secret=eeNEgYdJvXrFGRMCIMJdCQ",
     "source": "https://t.me/s/ProxyMTProto",
     "alive": true,
-    "latency": 177,
+    "latency": 150,
     "first_seen": "2026-09-07",
-    "last_seen": "2026-12-12",
-    "posted_at": "2026-12-12T12:00:00+00:00"
+    "last_seen": "2026-12-14",
+    "posted_at": "2026-12-14T09:00:00+00:00"
   },
   {
     "server": "im.dumaniltd.co.uk",
@@ -414,10 +414,10 @@
     "link": "tg://proxy?server=im.dumaniltd.co.uk&port=8443&secret=eeNEgYdJvXrFGRMCIMJdCQ",
     "source": "https://t.me/s/ProxyMTProto",
     "alive": true,
-    "latency": 183,
+    "latency": 127,
     "first_seen": "2026-09-07",
-    "last_seen": "2026-12-12",
-    "posted_at": "2026-12-12T12:00:00+00:00"
+    "last_seen": "2026-12-14",
+    "posted_at": "2026-12-14T09:00:00+00:00"
   },
   {
     "server": "gram.blog",
@@ -554,10 +554,10 @@
     "link": "tg://proxy?server=proxtstar.live&port=443&secret=eeec15a78c3842e866c302c8526175a68c7975672d6c696e6b2e7275",
     "source": "https://t.me/s/ProxyMTProto",
     "alive": true,
-    "latency": 176,
+    "latency": 157,
     "first_seen": "2026-11-15",
-    "last_seen": "2026-12-13",
-    "posted_at": "2026-12-13T05:30:00+00:00"
+    "last_seen": "2026-12-14",
+    "posted_at": "2026-12-14T05:30:00+00:00"
   },
   {
     "server": "freeconnect.lol",
@@ -566,10 +566,10 @@
     "link": "tg://proxy?server=freeconnect.lol&port=443&secret=eeec15a78c3842e866c302c8526175a68c7975672d6c696e6b2e7275",
     "source": "https://t.me/s/ProxyMTProto",
     "alive": true,
-    "latency": 176,
+    "latency": 149,
     "first_seen": "2026-11-16",
     "last_seen": "2026-12-14",
-    "posted_at": "2026-12-13T11:30:00+00:00"
+    "posted_at": "2026-12-14T11:30:00+00:00"
   },
   {
     "server": "nyakawai.shop",
@@ -578,10 +578,10 @@
     "link": "tg://proxy?server=nyakawai.shop&port=443&secret=eeec15a78c3842e866c302c8526175a68c7975672d6c696e6b2e7275",
     "source": "https://t.me/s/ProxyMTProto",
     "alive": true,
-    "latency": 172,
+    "latency": 154,
     "first_seen": "2026-11-17",
     "last_seen": "2026-12-14",
-    "posted_at": "2026-12-13T14:30:00+00:00"
+    "posted_at": "2026-12-14T14:30:00+00:00"
   },
   {
     "server": "ram7.co.uk",
@@ -614,10 +614,10 @@
     "link": "tg://proxy?server=65.21.227.204&port=443&secret=3XnnAQIAAQAH8AMDhuJMOt0",
     "source": "https://t.me/s/ProxyMTProto",
     "alive": true,
-    "latency": 127,
+    "latency": 129,
     "first_seen": "2026-11-19",
-    "last_seen": "2026-12-10",
-    "posted_at": "2026-12-10T13:00:00+00:00"
+    "last_seen": "2026-12-14",
+    "posted_at": "2026-12-14T08:00:00+00:00"
   },
   {
     "server": "135.181.74.183",
@@ -626,10 +626,10 @@
     "link": "tg://proxy?server=135.181.74.183&port=443&secret=3XnnAQIAAQAH8AMDhuJMOt0",
     "source": "https://t.me/s/ProxyMTProto",
     "alive": true,
-    "latency": 134,
+    "latency": 131,
     "first_seen": "2026-11-19",
-    "last_seen": "2026-12-09",
-    "posted_at": "2026-12-09T07:00:00+00:00"
+    "last_seen": "2026-12-14",
+    "posted_at": "2026-12-14T08:00:00+00:00"
   },
   {
     "server": "135.181.74.189",
@@ -638,9 +638,10 @@
     "link": "tg://proxy?server=135.181.74.189&port=443&secret=3XnnAQIAAQAH8AMDhuJMOt0",
     "source": "https://t.me/s/ProxyMTProto",
     "alive": true,
-    "latency": 115,
+    "latency": 138,
     "first_seen": "2026-11-19",
-    "last_seen": "2026-12-07"
+    "last_seen": "2026-12-14",
+    "posted_at": "2026-12-14T13:00:00+00:00"
   },
   {
     "server": "cdnbarrel.org",
@@ -671,11 +672,11 @@
     "secret": "eed0c83b444210a4302be4b1fe17714d4e6d617472697878782e766970",
     "link": "tg://proxy?server=matrixxx.vip&port=443&secret=eed0c83b444210a4302be4b1fe17714d4e6d617472697878782e766970",
     "source": "https://t.me/s/ProxyMTProto",
-    "alive": true,
-    "latency": 216,
+    "alive": false,
+    "latency": null,
     "first_seen": "2026-11-21",
     "last_seen": "2026-12-14",
-    "posted_at": "2026-12-13T20:28:00+00:00"
+    "posted_at": "2026-12-14T13:30:00+00:00"
   },
   {
     "server": "matrixxx.wtf",
@@ -684,10 +685,10 @@
     "link": "tg://proxy?server=matrixxx.wtf&port=443&secret=ee9250b2b65b8921d01a306376fc2dd2ca6d617472697878782e777466",
     "source": "https://t.me/s/ProxyMTProto",
     "alive": true,
-    "latency": 221,
+    "latency": 203,
     "first_seen": "2026-11-21",
     "last_seen": "2026-12-14",
-    "posted_at": "2026-12-13T20:28:00+00:00"
+    "posted_at": "2026-12-14T13:30:00+00:00"
   },
   {
     "server": "max.kimt.click",
@@ -720,10 +721,10 @@
     "link": "tg://proxy?server=e3fand.fesgheli.co.uk&port=8443&secret=eeNEgYdJvXrFGRMCIMJdCQ",
     "source": "https://t.me/s/ProxyMTProto",
     "alive": true,
-    "latency": 136,
+    "latency": 134,
     "first_seen": "2026-11-26",
     "last_seen": "2026-12-14",
-    "posted_at": "2026-12-13T18:00:00+00:00"
+    "posted_at": "2026-12-14T15:00:00+00:00"
   },
   {
     "server": "65.109.147.39",
@@ -732,10 +733,10 @@
     "link": "tg://proxy?server=65.109.147.39&port=443&secret=3XnnAQIAAQAH8AMDhuJMOt0",
     "source": "https://t.me/s/ProxyMTProto",
     "alive": true,
-    "latency": 167,
+    "latency": 134,
     "first_seen": "2026-11-26",
-    "last_seen": "2026-12-13",
-    "posted_at": "2026-12-12T19:00:00+00:00"
+    "last_seen": "2026-12-14",
+    "posted_at": "2026-12-14T13:00:00+00:00"
   },
   {
     "server": "speed.runserver.co.uk",
@@ -744,10 +745,10 @@
     "link": "tg://proxy?server=speed.runserver.co.uk&port=8443&secret=eeNEgYdJvXrFGRMCIMJdCQ",
     "source": "https://t.me/s/ProxyMTProto",
     "alive": true,
-    "latency": 164,
+    "latency": 114,
     "first_seen": "2026-11-28",
     "last_seen": "2026-12-14",
-    "posted_at": "2026-12-13T18:00:00+00:00"
+    "posted_at": "2026-12-14T15:00:00+00:00"
   },
   {
     "server": "103.161.35.56",
@@ -883,7 +884,7 @@
     "link": "tg://proxy?server=iphone.sincevidaokthen.co.uk&port=443&secret=6fad7a2d1f258d09a776c9242ff16872",
     "source": "https://t.me/s/ProxyMTProto",
     "alive": true,
-    "latency": 161,
+    "latency": 135,
     "first_seen": "2026-12-03",
     "last_seen": "2026-12-14",
     "posted_at": "2026-12-13T19:00:00+00:00"
@@ -918,8 +919,8 @@
     "secret": "EERighJJvXrFGRMCIMJdCQ",
     "link": "tg://proxy?server=85.133.196.12&port=8443&secret=EERighJJvXrFGRMCIMJdCQ",
     "source": "https://t.me/s/ProxyMTProto",
-    "alive": true,
-    "latency": 143,
+    "alive": false,
+    "latency": null,
     "first_seen": "2026-12-05",
     "last_seen": "2026-12-14",
     "posted_at": "2026-12-13T20:00:01+00:00"
@@ -931,7 +932,7 @@
     "link": "tg://proxy?server=85.133.196.18&port=8443&secret=EERighJJvXrFGRMCIMJdCQ",
     "source": "https://t.me/s/ProxyMTProto",
     "alive": true,
-    "latency": 133,
+    "latency": 126,
     "first_seen": "2026-12-05",
     "last_seen": "2026-12-14",
     "posted_at": "2026-12-13T20:00:01+00:00"
@@ -954,7 +955,7 @@
     "link": "tg://proxy?server=Melli.sincevidaokthen.co.uk&port=8443&secret=838619267a919dacbdef5e65f34a1043",
     "source": "https://t.me/s/ProxyMTProto",
     "alive": true,
-    "latency": 163,
+    "latency": 143,
     "first_seen": "2026-12-05",
     "last_seen": "2026-12-14",
     "posted_at": "2026-12-13T19:00:00+00:00"
@@ -1011,10 +1012,10 @@
     "link": "tg://proxy?server=85.133.196.40&port=8443&secret=EERighJJvXrFGRMCIMJdCQ",
     "source": "https://t.me/s/ProxyMTProto",
     "alive": true,
-    "latency": 131,
+    "latency": 117,
     "first_seen": "2026-12-06",
     "last_seen": "2026-12-14",
-    "posted_at": "2026-12-13T16:00:00+00:00"
+    "posted_at": "2026-12-14T11:00:00+00:00"
   },
   {
     "server": "85.133.196.35",
@@ -1022,11 +1023,11 @@
     "secret": "EERighJJvXrFGRMCIMJdCQ",
     "link": "tg://proxy?server=85.133.196.35&port=8443&secret=EERighJJvXrFGRMCIMJdCQ",
     "source": "https://t.me/s/ProxyMTProto",
-    "alive": true,
-    "latency": 141,
+    "alive": false,
+    "latency": null,
     "first_seen": "2026-12-06",
     "last_seen": "2026-12-14",
-    "posted_at": "2026-12-13T16:00:00+00:00"
+    "posted_at": "2026-12-14T11:00:00+00:00"
   },
   {
     "server": "135.126.63.100",
@@ -1239,10 +1240,10 @@
     "link": "tg://proxy?server=bimeh.my-moon.co.uk&port=8443&secret=eeNEgYdJvXrFGRMCIMJdCQ",
     "source": "https://t.me/s/ProxyMTProto",
     "alive": true,
-    "latency": 139,
+    "latency": 115,
     "first_seen": "2026-12-08",
     "last_seen": "2026-12-14",
-    "posted_at": "2026-12-13T18:00:00+00:00"
+    "posted_at": "2026-12-14T15:00:00+00:00"
   },
   {
     "server": "ir.tram-gallery.ru",
@@ -1512,9 +1513,9 @@
     "secret": "ddf0eeb0bd9adc4fd4a93994ee3b2a216b",
     "link": "tg://proxy?server=bo0ji.co.uk&port=443&secret=ddf0eeb0bd9adc4fd4a93994ee3b2a216b",
     "source": "https://t.me/s/ProxyMTProto",
-    "posted_at": "2026-12-13T13:00:00+00:00",
+    "posted_at": "2026-12-14T09:00:00+00:00",
     "alive": true,
-    "latency": 161,
+    "latency": 129,
     "first_seen": "2026-12-09",
     "last_seen": "2026-12-14"
   },
@@ -1620,11 +1621,11 @@
     "secret": "3XnnAQIAAQAH8AMDhuJMOt0",
     "link": "tg://proxy?server=91.107.140.144&port=443&secret=3XnnAQIAAQAH8AMDhuJMOt0",
     "source": "https://t.me/s/ProxyMTProto",
-    "posted_at": "2026-12-10T16:00:00+00:00",
+    "posted_at": "2026-12-14T13:00:00+00:00",
     "alive": true,
-    "latency": 111,
+    "latency": 116,
     "first_seen": "2026-12-10",
-    "last_seen": "2026-12-10"
+    "last_seen": "2026-12-14"
   },
   {
     "server": "rubywinter.silkgalaxy.click",
@@ -1800,11 +1801,11 @@
     "secret": "dd104462821249bd7ac519130220c25d09",
     "link": "tg://proxy?server=185.19.40.108&port=4455&secret=dd104462821249bd7ac519130220c25d09",
     "source": "https://t.me/s/ProxyMTProto",
-    "posted_at": "2026-12-10T19:00:00+00:00",
+    "posted_at": "2026-12-14T14:00:00+00:00",
     "alive": true,
-    "latency": 136,
+    "latency": 133,
     "first_seen": "2026-12-10",
-    "last_seen": "2026-12-11"
+    "last_seen": "2026-12-14"
   },
   {
     "server": "185.19.40.94",
@@ -1862,7 +1863,7 @@
     "source": "https://t.me/s/ProxyMTProto",
     "posted_at": "2026-12-13T17:00:00+00:00",
     "alive": true,
-    "latency": 134,
+    "latency": 102,
     "first_seen": "2026-12-11",
     "last_seen": "2026-12-14"
   },
@@ -2376,11 +2377,11 @@
     "secret": "EERighJJvXrFGRMCIMJdCQ",
     "link": "tg://proxy?server=45.94.31.240&port=443&secret=EERighJJvXrFGRMCIMJdCQ",
     "source": "https://t.me/s/ProxyMTProto",
-    "posted_at": "2026-12-13T08:00:00+00:00",
+    "posted_at": "2026-12-14T14:00:00+00:00",
     "alive": true,
-    "latency": 133,
+    "latency": 116,
     "first_seen": "2026-12-13",
-    "last_seen": "2026-12-13"
+    "last_seen": "2026-12-14"
   },
   {
     "server": "83.243.86.232",
@@ -2508,9 +2509,9 @@
     "secret": "dd104462821249bd7ac519130220c25d09",
     "link": "tg://proxy?server=mohsen.mci.abrdns.com&port=8443&secret=dd104462821249bd7ac519130220c25d09",
     "source": "https://t.me/s/ProxyMTProto",
-    "posted_at": "2026-12-13T19:00:00+00:00",
+    "posted_at": "2026-12-14T12:00:00+00:00",
     "alive": true,
-    "latency": 61,
+    "latency": 28,
     "first_seen": "2026-12-14",
     "last_seen": "2026-12-14"
   },
@@ -2522,7 +2523,7 @@
     "source": "https://t.me/s/ProxyMTProto",
     "posted_at": "2026-12-13T17:00:00+00:00",
     "alive": true,
-    "latency": 135,
+    "latency": 106,
     "first_seen": "2026-12-14",
     "last_seen": "2026-12-14"
   },
@@ -2534,7 +2535,7 @@
     "source": "https://t.me/s/ProxyMTProto",
     "posted_at": "2026-12-13T17:30:00+00:00",
     "alive": true,
-    "latency": 150,
+    "latency": 137,
     "first_seen": "2026-12-14",
     "last_seen": "2026-12-14"
   },
@@ -2546,7 +2547,7 @@
     "source": "https://t.me/s/ProxyMTProto",
     "posted_at": "2026-12-13T17:30:00+00:00",
     "alive": true,
-    "latency": 151,
+    "latency": 126,
     "first_seen": "2026-12-14",
     "last_seen": "2026-12-14"
   },
@@ -2655,6 +2656,234 @@
     "posted_at": "2026-12-13T16:30:00+00:00",
     "alive": false,
     "latency": null,
+    "first_seen": "2026-12-14",
+    "last_seen": "2026-12-14"
+  },
+  {
+    "server": "yar-pasandid-mara.ir.ayolavqisvajk-jj.info",
+    "port": "7443",
+    "secret": "eeNEgYdJvXrFGRMCIMJdCQ",
+    "link": "tg://proxy?server=yar-pasandid-mara.ir.ayolavqisvajk-jj.info&port=7443&secret=eeNEgYdJvXrFGRMCIMJdCQ",
+    "source": "https://t.me/s/ProxyMTProto",
+    "posted_at": "2026-12-14T10:00:00+00:00",
+    "alive": true,
+    "latency": 109,
+    "first_seen": "2026-12-14",
+    "last_seen": "2026-12-14"
+  },
+  {
+    "server": "Strait-of-Hormuz.ir.bcsadwtgd.info",
+    "port": "7443",
+    "secret": "eeNEgYdJvXrFGRMCIMJdCQ",
+    "link": "tg://proxy?server=Strait-of-Hormuz.ir.bcsadwtgd.info&port=7443&secret=eeNEgYdJvXrFGRMCIMJdCQ",
+    "source": "https://t.me/s/ProxyMTProto",
+    "posted_at": "2026-12-14T10:00:00+00:00",
+    "alive": true,
+    "latency": 113,
+    "first_seen": "2026-12-14",
+    "last_seen": "2026-12-14"
+  },
+  {
+    "server": "oceanaurOra.heronglade.space",
+    "port": "443",
+    "secret": "ee0877c2baccb77b19fb8dac58c285320f6f6365616e6175726f72612e6865726f6e676c6164652e7370616365",
+    "link": "tg://proxy?server=oceanaurOra.heronglade.space&port=443&secret=ee0877c2baccb77b19fb8dac58c285320f6f6365616e6175726f72612e6865726f6e676c6164652e7370616365",
+    "source": "https://t.me/s/ProxyMTProto",
+    "posted_at": "2026-12-14T07:30:00+00:00",
+    "alive": true,
+    "latency": 114,
+    "first_seen": "2026-12-14",
+    "last_seen": "2026-12-14"
+  },
+  {
+    "server": "91.107.160.196",
+    "port": "443",
+    "secret": "3XnnAQIAAQAH8AMDhuJMOt0",
+    "link": "tg://proxy?server=91.107.160.196&port=443&secret=3XnnAQIAAQAH8AMDhuJMOt0",
+    "source": "https://t.me/s/ProxyMTProto",
+    "posted_at": "2026-12-14T13:00:00+00:00",
+    "alive": true,
+    "latency": 115,
+    "first_seen": "2026-12-14",
+    "last_seen": "2026-12-14"
+  },
+  {
+    "server": "mobile.prxtg.top",
+    "port": "443",
+    "secret": "ee8ae40a2aa7554a058f3340b6449e4e666d6f62696c652e70727874672e746f70",
+    "link": "tg://proxy?server=mobile.prxtg.top&port=443&secret=ee8ae40a2aa7554a058f3340b6449e4e666d6f62696c652e70727874672e746f70",
+    "source": "https://t.me/s/ProxyMTProto",
+    "posted_at": "2026-12-14T09:30:00+00:00",
+    "alive": true,
+    "latency": 115,
+    "first_seen": "2026-12-14",
+    "last_seen": "2026-12-14"
+  },
+  {
+    "server": "Pine.velvetwindow.cc",
+    "port": "8443",
+    "secret": "ee0877c2baccb77b19fb8dac58c285320f70696e652e76656c76657477696e646f772e6363",
+    "link": "tg://proxy?server=Pine.velvetwindow.cc&port=8443&secret=ee0877c2baccb77b19fb8dac58c285320f70696e652e76656c76657477696e646f772e6363",
+    "source": "https://t.me/s/ProxyMTProto",
+    "posted_at": "2026-12-14T07:30:00+00:00",
+    "alive": true,
+    "latency": 116,
+    "first_seen": "2026-12-14",
+    "last_seen": "2026-12-14"
+  },
+  {
+    "server": "solarthunder.valencaroast.com",
+    "port": "8443",
+    "secret": "ee16c9da495be8fdc1a3b862cca8acd887736f6c61727468756e6465722e76616c656e6361726f6173742e636f6d",
+    "link": "tg://proxy?server=solarthunder.valencaroast.com&port=8443&secret=ee16c9da495be8fdc1a3b862cca8acd887736f6c61727468756e6465722e76616c656e6361726f6173742e636f6d",
+    "source": "https://t.me/s/ProxyMTProto",
+    "posted_at": "2026-12-14T08:30:00+00:00",
+    "alive": true,
+    "latency": 121,
+    "first_seen": "2026-12-14",
+    "last_seen": "2026-12-14"
+  },
+  {
+    "server": "PetAl.sorrelbay.xyz",
+    "port": "8443",
+    "secret": "ee16c9da495be8fdc1a3b862cca8acd887706574726f766963682e7275",
+    "link": "tg://proxy?server=PetAl.sorrelbay.xyz&port=8443&secret=ee16c9da495be8fdc1a3b862cca8acd887706574726f766963682e7275",
+    "source": "https://t.me/s/ProxyMTProto",
+    "posted_at": "2026-12-14T15:30:00+00:00",
+    "alive": true,
+    "latency": 121,
+    "first_seen": "2026-12-14",
+    "last_seen": "2026-12-14"
+  },
+  {
+    "server": "sun.brenktech.com",
+    "port": "8443",
+    "secret": "eea0ab0c4fecabe69d1f332d42db7ebcdf73756e2e6272656e6b746563682e636f6d",
+    "link": "tg://proxy?server=sun.brenktech.com&port=8443&secret=eea0ab0c4fecabe69d1f332d42db7ebcdf73756e2e6272656e6b746563682e636f6d",
+    "source": "https://t.me/s/ProxyMTProto",
+    "posted_at": "2026-12-14T06:30:00+00:00",
+    "alive": true,
+    "latency": 123,
+    "first_seen": "2026-12-14",
+    "last_seen": "2026-12-14"
+  },
+  {
+    "server": "Samecore.sincevidaokthen.co.uk",
+    "port": "443",
+    "secret": "ca2a359591ad2004613c455c1f4d8d90",
+    "link": "tg://proxy?server=Samecore.sincevidaokthen.co.uk&port=443&secret=ca2a359591ad2004613c455c1f4d8d90",
+    "source": "https://t.me/s/ProxyMTProto",
+    "posted_at": "2026-12-14T12:00:00+00:00",
+    "alive": true,
+    "latency": 124,
+    "first_seen": "2026-12-14",
+    "last_seen": "2026-12-14"
+  },
+  {
+    "server": "reed.valencaroast.com",
+    "port": "8443",
+    "secret": "ee16c9da495be8fdc1a3b862cca8acd887726565642e76616c656e6361726f6173742e636f6d",
+    "link": "tg://proxy?server=reed.valencaroast.com&port=8443&secret=ee16c9da495be8fdc1a3b862cca8acd887726565642e76616c656e6361726f6173742e636f6d",
+    "source": "https://t.me/s/ProxyMTProto",
+    "posted_at": "2026-12-14T15:30:00+00:00",
+    "alive": true,
+    "latency": 125,
+    "first_seen": "2026-12-14",
+    "last_seen": "2026-12-14"
+  },
+  {
+    "server": "cherry.brenktech.com",
+    "port": "8443",
+    "secret": "eea0ab0c4fecabe69d1f332d42db7ebcdf6368657272792e6272656e6b746563682e636f6d",
+    "link": "tg://proxy?server=cherry.brenktech.com&port=8443&secret=eea0ab0c4fecabe69d1f332d42db7ebcdf6368657272792e6272656e6b746563682e636f6d",
+    "source": "https://t.me/s/ProxyMTProto",
+    "posted_at": "2026-12-14T12:30:00+00:00",
+    "alive": true,
+    "latency": 126,
+    "first_seen": "2026-12-14",
+    "last_seen": "2026-12-14"
+  },
+  {
+    "server": "light.dornavolt.com",
+    "port": "8443",
+    "secret": "eeb32a4da1a52cd42d3de28cae63312e456c696768742e646f726e61766f6c742e636f6d",
+    "link": "tg://proxy?server=light.dornavolt.com&port=8443&secret=eeb32a4da1a52cd42d3de28cae63312e456c696768742e646f726e61766f6c742e636f6d",
+    "source": "https://t.me/s/ProxyMTProto",
+    "posted_at": "2026-12-14T10:30:00+00:00",
+    "alive": true,
+    "latency": 126,
+    "first_seen": "2026-12-14",
+    "last_seen": "2026-12-14"
+  },
+  {
+    "server": "stonedrift.brenktech.com",
+    "port": "8443",
+    "secret": "eea0ab0c4fecabe69d1f332d42db7ebcdf73746f6e6564726966742e6272656e6b746563682e636f6d",
+    "link": "tg://proxy?server=stonedrift.brenktech.com&port=8443&secret=eea0ab0c4fecabe69d1f332d42db7ebcdf73746f6e6564726966742e6272656e6b746563682e636f6d",
+    "source": "https://t.me/s/ProxyMTProto",
+    "posted_at": "2026-12-14T12:30:00+00:00",
+    "alive": true,
+    "latency": 127,
+    "first_seen": "2026-12-14",
+    "last_seen": "2026-12-14"
+  },
+  {
+    "server": "hide.sincevidaokthen.co.uk",
+    "port": "443",
+    "secret": "15b83ef5e77d275f178d060abf6abeca",
+    "link": "tg://proxy?server=hide.sincevidaokthen.co.uk&port=443&secret=15b83ef5e77d275f178d060abf6abeca",
+    "source": "https://t.me/s/ProxyMTProto",
+    "posted_at": "2026-12-14T12:00:00+00:00",
+    "alive": true,
+    "latency": 128,
+    "first_seen": "2026-12-14",
+    "last_seen": "2026-12-14"
+  },
+  {
+    "server": "oasispalm.dornavolt.com",
+    "port": "8443",
+    "secret": "eeb32a4da1a52cd42d3de28cae63312e456f6173697370616c6d2e646f726e61766f6c742e636f6d",
+    "link": "tg://proxy?server=oasispalm.dornavolt.com&port=8443&secret=eeb32a4da1a52cd42d3de28cae63312e456f6173697370616c6d2e646f726e61766f6c742e636f6d",
+    "source": "https://t.me/s/ProxyMTProto",
+    "posted_at": "2026-12-14T10:30:00+00:00",
+    "alive": true,
+    "latency": 131,
+    "first_seen": "2026-12-14",
+    "last_seen": "2026-12-14"
+  },
+  {
+    "server": "cedar.brenktech.com",
+    "port": "8443",
+    "secret": "eea0ab0c4fecabe69d1f332d42db7ebcdf63656461722e6272656e6b746563682e636f6d",
+    "link": "tg://proxy?server=cedar.brenktech.com&port=8443&secret=eea0ab0c4fecabe69d1f332d42db7ebcdf63656461722e6272656e6b746563682e636f6d",
+    "source": "https://t.me/s/ProxyMTProto",
+    "posted_at": "2026-12-14T06:30:00+00:00",
+    "alive": true,
+    "latency": 135,
+    "first_seen": "2026-12-14",
+    "last_seen": "2026-12-14"
+  },
+  {
+    "server": "tide.valencaroast.com",
+    "port": "8443",
+    "secret": "ee16c9da495be8fdc1a3b862cca8acd887746964652e76616c656e6361726f6173742e636f6d",
+    "link": "tg://proxy?server=tide.valencaroast.com&port=8443&secret=ee16c9da495be8fdc1a3b862cca8acd887746964652e76616c656e6361726f6173742e636f6d",
+    "source": "https://t.me/s/ProxyMTProto",
+    "posted_at": "2026-12-14T08:30:00+00:00",
+    "alive": true,
+    "latency": 136,
+    "first_seen": "2026-12-14",
+    "last_seen": "2026-12-14"
+  },
+  {
+    "server": "185.19.40.74",
+    "port": "4455",
+    "secret": "dd104462821249bd7ac519130220c25d09",
+    "link": "tg://proxy?server=185.19.40.74&port=4455&secret=dd104462821249bd7ac519130220c25d09",
+    "source": "https://t.me/s/ProxyMTProto",
+    "posted_at": "2026-12-14T14:00:00+00:00",
+    "alive": true,
+    "latency": 160,
     "first_seen": "2026-12-14",
     "last_seen": "2026-12-14"
   }
